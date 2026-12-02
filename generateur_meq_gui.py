@@ -11,6 +11,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+from meq import descriptions
 from meq.enseignants import creer_modele, lire_modele
 from meq.generation import (
     MOTIF_NOM_CSS,
@@ -20,6 +21,7 @@ from meq.generation import (
     ecoles_presentes,
     generer,
     groupes_a_attribuer,
+    questions_presentes,
 )
 from meq.lecture import ErreurLecture, charger_fichiers
 from meq.rapport import MATIERES
@@ -28,6 +30,22 @@ from meq.rapport import MATIERES
 FICHIER_PARAMETRES = Path.home() / ".generateur_meq.json"
 CLE_DU_COURS = {m["parent"]: m["cle"] for m in MATIERES}
 LOGO = Path(__file__).resolve().parent / "meq" / "assets" / "logo_cssl.png"
+# Descriptions des questions fournies avec l'outil (epreuves ministerielles,
+# communes a toute la province) : chargees par defaut, une fiche importee les
+# complete ou les remplace question par question.
+MODELE_DESCRIPTIONS = Path(__file__).resolve().parent / "modele" / "modele_descriptions_questions.xlsx"
+
+
+def _cle_description(d) -> tuple:
+    return d["CD_COURS"], d["ANNEE"], d["TYPE_QUEST"], d["NO_QUEST"]
+
+
+def descriptions_par_defaut() -> list:
+    """Descriptions du modele fourni, [] s'il est absent ou illisible."""
+    try:
+        return descriptions.lire_modele(MODELE_DESCRIPTIONS)[0]
+    except (ErreurLecture, OSError):
+        return []
 COURRIEL = "lejeunec@csslaurentides.gouv.qc.ca"
 
 
@@ -53,6 +71,7 @@ class Application(tk.Tk):
         self.file = queue.Queue()
         self.analyse = None
         self.prefixes = {}
+        self.descriptions = descriptions_par_defaut()
         self.memoire = self._lire_parametres()
 
         self._pied_de_page()
@@ -166,6 +185,18 @@ class Application(tk.Tk):
         bas = ttk.Frame(f)
         bas.pack(side="bottom", fill="x")
         self._bouton_continuer(bas, 2)
+        d = ttk.LabelFrame(f, text="Descriptions des questions (facultatif)", padding=6)
+        d.pack(side="bottom", fill="x", pady=(0, 8))
+        self.lbl_desc = tk.StringVar(value=(
+            f"{len(self.descriptions)} description(s) fournie(s) avec l'outil ({MODELE_DESCRIPTIONS.name}). "
+            "Une fiche importée les complète." if self.descriptions
+            else "Aucune fiche importée : les questions sont nommées Q1, Q2…"))
+        ttk.Label(d, textvariable=self.lbl_desc, wraplength=860).pack(anchor="w")
+        bd = ttk.Frame(d)
+        bd.pack(fill="x", pady=(4, 0))
+        ttk.Button(bd, text="Créer la fiche Excel…", command=self._creer_fiche_questions).pack(side="left")
+        ttk.Button(bd, text="Importer la fiche Excel…",
+                   command=self._importer_fiche_questions).pack(side="left", padx=4)
         b = ttk.Frame(f)
         b.pack(fill="both", expand=True, pady=8)
         g = ttk.LabelFrame(b, text="Écoles (double-clic pour nommer)", padding=6)
@@ -200,6 +231,45 @@ class Application(tk.Tk):
             if nom is not None:
                 self.arbre_ecoles.set(i, "nom", nom.strip())
                 self._remplir_enseignants()
+
+    def _creer_fiche_questions(self):
+        chemin = filedialog.asksaveasfilename(defaultextension=".xlsx", initialfile="descriptions_questions.xlsx",
+                                              filetypes=[("Classeur Excel", "*.xlsx")])
+        if not chemin:
+            return
+        questions = questions_presentes(self.analyse, self._prefixe_actuel())
+        existantes = {(d["CD_COURS"], d["ANNEE"], d["TYPE_QUEST"], d["NO_QUEST"]): d["DESCRIPTION"]
+                      for d in self.descriptions}
+        try:
+            descriptions.creer_modele(chemin, questions, existantes)
+        except OSError:
+            messagebox.showerror("Fiche", "Écriture impossible. Le fichier est peut-être ouvert dans Excel.")
+            return
+        messagebox.showinfo("Fiche", f"Fiche créée avec {len(questions)} question(s). "
+                                     "Remplissez la colonne Description, puis importez-la.")
+
+    def _importer_fiche_questions(self):
+        chemin = filedialog.askopenfilename(filetypes=[("Classeurs Excel", "*.xlsx *.xlsm")])
+        if not chemin:
+            return
+        try:
+            trouvees, ignorees = descriptions.lire_modele(chemin)
+        except ErreurLecture as e:
+            messagebox.showerror("Import", str(e))
+            return
+        # La fiche importee complete les descriptions fournies et l'emporte
+        # sur elles pour une meme question.
+        fusion = {_cle_description(x): x for x in descriptions_par_defaut()}
+        fusion.update({_cle_description(x): x for x in trouvees})
+        self.descriptions = list(fusion.values())
+        self.lbl_desc.set(f"{len(trouvees)} description(s) importée(s) de {Path(chemin).name}, "
+                          f"{len(self.descriptions)} en tout avec celles fournies avec l'outil.")
+        message = f"{len(trouvees)} description(s) importée(s)."
+        if ignorees:
+            message += f"\n\n{len(ignorees)} ligne(s) ignorée(s) :\n" + "\n".join(ignorees[:12])
+            if len(ignorees) > 12:
+                message += "\n…"
+        messagebox.showinfo("Import", message)
 
     # ---- Onglet 3 -------------------------------------------------------
     def _onglet_enseignants(self):
@@ -360,7 +430,7 @@ class Application(tk.Tk):
                           dossier=Path(self.var_dossier.get().strip()),
                           noms_ecoles=self._noms_ecoles(), groupes_exclus=groupes,
                           enseignants=enseignants, inclure_noms=self.var_noms.get(), niveaux=niveaux,
-                          cours=cours)
+                          cours=cours, descriptions=self.descriptions)
 
     def _generer(self):
         p = self._parametres()

@@ -47,12 +47,13 @@ _COPIES_Q = {"ECO", "ANNEE", "CD_COURS", "COURS_PARENT", "TYPE_QUEST", "NO_QUEST
 _VIDES_Q = {"GROUPE": "", "ENSEIGNANT": "", "ENSEIGNANT_ID": "", "NB_ENSEIGNANTS": 0}
 
 
-def enseignants_par_cellule(lignes: list[dict], annee: int) -> tuple[dict, dict]:
-    """({cellule: enseignants}, {(ecole, id): nom}) pour l'annee exportee."""
+def enseignants_par_cellule(lignes: list[dict], annee: int | None = None) -> tuple[dict, dict]:
+    """({cellule: enseignants}, {(ecole, id): nom}) pour l'annee exportee
+    (None : toutes les annees)."""
     porteurs: dict[tuple, set] = defaultdict(set)
     noms: dict[tuple, str] = {}
     for r in lignes:
-        if int(r["ANNEE"]) != annee:
+        if annee is not None and int(r["ANNEE"]) != annee:
             continue
         eco = int(r["ECO"])
         cle = (eco, int(r["ANNEE"]), str(r["CD_COURS"]).strip(), r["GROUPE"])
@@ -131,112 +132,207 @@ def codes_matiere(m: dict) -> set:
     return {m["parent"]} | {c for c, _ in m["competences"]}
 
 
-class Contexte:
-    """Le payload complet d'une variante, et ce qu'il faut pour le reduire."""
+def _liste(m) -> list:
+    """Une matiere, ou une liste de matieres, en liste."""
+    return list(m) if isinstance(m, (list, tuple)) else [m]
 
-    def __init__(self, payload: dict, porteurs: dict, noms_ens: dict, annee: int):
+
+def _codes(m) -> set:
+    """Codes de cours d'une matiere ou d'une liste de matieres."""
+    return set().union(*(codes_matiere(x) for x in _liste(m)))
+
+
+class Contexte:
+    """Le payload complet d'une variante, et ce qu'il faut pour le reduire.
+
+    annee : l'annee exportee, ou None pour toutes les annees du payload (un
+    fichier qui garde son menu Annee). Partout ou une methode prend `m`, elle
+    accepte une matiere ou une liste de matieres (un fichier qui en reunit
+    plusieurs garde son menu Matiere)."""
+
+    def __init__(self, payload: dict, porteurs: dict, noms_ens: dict, annee: int | None = None):
         self.payload = payload
         self.porteurs = porteurs
         self.noms_ens = noms_ens
         self.annee = annee
 
-    def _porteurs(self, eco, cours, groupe) -> set:
-        return self.porteurs.get((eco, self.annee, str(cours).strip(), groupe), set())
+    def _de_l_annee(self, annee) -> bool:
+        return self.annee is None or annee == self.annee
+
+    def _porteurs(self, eco, annee, cours, groupe) -> set:
+        return self.porteurs.get((eco, annee, str(cours).strip(), groupe), set())
 
     def _du_cours(self, m):
-        codes = codes_matiere(m)
+        codes = _codes(m)
         cel = [c for c in self.payload["cellules"]
-               if c[I["ANNEE"]] == self.annee and c[I["CD_COURS"]] in codes]
+               if self._de_l_annee(c[I["ANNEE"]]) and c[I["CD_COURS"]] in codes]
         celq = [c for c in self.payload["cellules_questions"]
-                if c[IQ["ANNEE"]] == self.annee and c[IQ["CD_COURS"]] in codes]
+                if self._de_l_annee(c[IQ["ANNEE"]]) and c[IQ["CD_COURS"]] in codes]
         return cel, celq
 
-    def _cadre(self, m, eco, cellules, cellules_q, perms) -> dict:
-        nom = next((e["nom"] for e in self.payload["ecoles"] if e["id"] == eco), f"École {eco}")
-        return {"cellules": cellules, "cellules_questions": cellules_q,
-                "cellules_perm": perms, "ecoles": [{"id": eco, "nom": nom}],
-                "annees": [self.annee], "matieres": [m]}
+    def _criteres_du_cours(self, m) -> list:
+        """Cellules par critere : meme forme que les cellules par question."""
+        codes = _codes(m)
+        return [c for c in self.payload.get("cellules_criteres") or []
+                if self._de_l_annee(c[IQ["ANNEE"]]) and c[IQ["CD_COURS"]] in codes]
 
-    def enseignant(self, m: dict, eco: int, ens_id: str) -> dict:
-        cel, celq = self._du_cours(m)
-        nom = self.noms_ens.get((eco, ens_id), "")
-        siens, reste, autres = [], [], []
-        for c in cel:
-            if c[I["ECO"]] != eco:
-                autres.append(c)
-            elif ens_id in self._porteurs(eco, c[I["CD_COURS"]], c[I["GROUPE"]]):
-                c = list(c)
-                c[I["ENSEIGNANT_ID"]], c[I["ENSEIGNANT"]] = ens_id, nom
-                siens.append(c)
-            else:
-                reste.append(c)
+    def _repartir_q(self, celq, eco, ens_id, nom) -> tuple[list, list, list]:
+        """(siennes, reste de l'ecole, autres ecoles) de cellules par question
+        ou par critere ; les siennes prennent l'enseignant du fichier."""
         siensq, resteq, autresq = [], [], []
         for c in celq:
             if c[IQ["ECO"]] != eco:
                 autresq.append(c)
-            elif ens_id in (self._porteurs(eco, c[IQ["CD_COURS"]], c[IQ["GROUPE"]])
+            elif ens_id in (self._porteurs(eco, c[IQ["ANNEE"]], c[IQ["CD_COURS"]], c[IQ["GROUPE"]])
                             or {c[IQ["ENSEIGNANT_ID"]]}):
                 c = list(c)
                 c[IQ["ENSEIGNANT_ID"]], c[IQ["ENSEIGNANT"]] = ens_id, nom
                 siensq.append(c)
             else:
                 resteq.append(c)
-        perms = [p for p in self.payload["cellules_perm"]
-                 if p[IP["ECO"]] == eco and p[IP["ENSEIGNANT_ID"]] == ens_id
-                 and p[IP["ANNEE"]] == self.annee and p[IP["CD_COURS"]] in codes_matiere(m)]
+        return siensq, resteq, autresq
+
+    def _perms(self, m, eco, ens_id: str | None = None) -> list:
+        codes = _codes(m)
+        return [p for p in self.payload["cellules_perm"]
+                if p[IP["ECO"]] == eco and self._de_l_annee(p[IP["ANNEE"]])
+                and p[IP["CD_COURS"]] in codes
+                and (ens_id is None or p[IP["ENSEIGNANT_ID"]] == ens_id)]
+
+    def _cadre(self, m, eco, siens, cellules, cellules_q, perms, cellules_c=()) -> dict:
+        """Payload reduit. `siens` : les cellules du destinataire. Sans annee
+        fixee, le fichier ne garde que les annees et les matieres ou il en a :
+        ailleurs, il n'y aurait que les reperes (reste de l'ecole, CSSL)."""
+        nom = next((e["nom"] for e in self.payload["ecoles"] if e["id"] == eco), f"École {eco}")
+        matieres = _liste(m)
+        cellules_c = list(cellules_c)
+        if self.annee is not None:
+            annees = [self.annee]
+        else:
+            annees = sorted({c[I["ANNEE"]] for c in siens})
+            garder = set(annees)
+            cellules = [c for c in cellules if c[I["ANNEE"]] in garder]
+            cellules_q = [c for c in cellules_q if c[IQ["ANNEE"]] in garder]
+            cellules_c = [c for c in cellules_c if c[IQ["ANNEE"]] in garder]
+            perms = [p for p in perms if p[IP["ANNEE"]] in garder]
+            codes_siens = {c[I["CD_COURS"]] for c in siens}
+            matieres = [x for x in matieres if codes_matiere(x) & codes_siens] or matieres
+        codes = set().union(*(codes_matiere(x) for x in matieres))
+        return {"cellules": cellules, "cellules_questions": cellules_q,
+                "cellules_criteres": cellules_c,
+                "cellules_perm": perms, "ecoles": [{"id": eco, "nom": nom}],
+                "annees": annees, "matieres": matieres,
+                "descriptions": [d for d in self.payload.get("descriptions", [])
+                                 if d[0] in codes and d[1] in annees]}
+
+    def enseignant(self, m, eco: int, ens_id: str) -> dict:
+        cel, celq = self._du_cours(m)
+        nom = self.noms_ens.get((eco, ens_id), "")
+        siens, reste, autres = [], [], []
+        for c in cel:
+            if c[I["ECO"]] != eco:
+                autres.append(c)
+            elif ens_id in self._porteurs(eco, c[I["ANNEE"]], c[I["CD_COURS"]], c[I["GROUPE"]]):
+                c = list(c)
+                c[I["ENSEIGNANT_ID"]], c[I["ENSEIGNANT"]] = ens_id, nom
+                siens.append(c)
+            else:
+                reste.append(c)
+        siensq, resteq, autresq = self._repartir_q(celq, eco, ens_id, nom)
+        siensc, restec, autresc = self._repartir_q(self._criteres_du_cours(m), eco, ens_id, nom)
         return self._cadre(
-            m, eco,
+            m, eco, siens,
             siens + fusionner(reste, eco) + fusionner(autres, ECO_AUTRES),
             siensq + fusionner_questions(resteq, eco) + fusionner_questions(autresq, ECO_AUTRES),
-            perms)
+            self._perms(m, eco, ens_id),
+            siensc + fusionner_questions(restec, eco) + fusionner_questions(autresc, ECO_AUTRES))
 
-    def ecole(self, m: dict, eco: int) -> dict:
+    def ecole(self, m, eco: int, detail: bool = False) -> dict:
+        """Rapport d'une ecole. Sans `detail`, ses cellules perdent groupe et
+        enseignant et ses questions sont fusionnees en une ligne. Avec
+        `detail`, elles les gardent (vues « Par groupe » et « Par enseignant »
+        du fichier, test de permutation compris) ; seules les listes nominatives
+        de moderation restent retirees. Les autres ecoles sont fusionnees
+        dans les deux cas."""
         cel, celq = self._du_cours(m)
+        vides = ("ELEVES_MODERATION_JOINT",) if detail else (
+            "GROUPE", "ENSEIGNANT", "ENSEIGNANT_ID", "NB_ENSEIGNANTS", "ELEVES_MODERATION_JOINT")
         siens, autres = [], []
         for c in cel:
             if c[I["ECO"]] != eco:
                 autres.append(c)
                 continue
             c = list(c)
-            for champ in ("GROUPE", "ENSEIGNANT", "ENSEIGNANT_ID",
-                          "NB_ENSEIGNANTS", "ELEVES_MODERATION_JOINT"):
+            for champ in vides:
                 c[I[champ]] = _VIDES[champ]
             siens.append(c)
+        def reduire_q(lot):
+            siensq = [c for c in lot if c[IQ["ECO"]] == eco]
+            return ((siensq if detail else fusionner_questions(siensq, eco))
+                    + fusionner_questions([c for c in lot if c[IQ["ECO"]] != eco], ECO_AUTRES))
         return self._cadre(
-            m, eco,
+            m, eco, siens,
             siens + fusionner(autres, ECO_AUTRES),
-            fusionner_questions([c for c in celq if c[IQ["ECO"]] == eco], eco)
-            + fusionner_questions([c for c in celq if c[IQ["ECO"]] != eco], ECO_AUTRES),
-            [])
+            reduire_q(celq),
+            self._perms(m, eco) if detail else [],
+            reduire_q(self._criteres_du_cours(m)))
 
-    def enseignants_de(self, m: dict, eco: int) -> list[str]:
-        cel, _ = self._du_cours(m)
+    def _ids_enseignants(self, cel, eco) -> set:
         ids = set()
         for c in cel:
             if c[I["ECO"]] == eco:
-                ids |= self._porteurs(eco, c[I["CD_COURS"]], c[I["GROUPE"]])
-        return sorted((i for i in ids if self.noms_ens.get((eco, i))),
+                ids |= self._porteurs(eco, c[I["ANNEE"]], c[I["CD_COURS"]], c[I["GROUPE"]])
+        return ids
+
+    def enseignants_de(self, m, eco: int) -> list[str]:
+        cel, _ = self._du_cours(m)
+        return sorted((i for i in self._ids_enseignants(cel, eco) if self.noms_ens.get((eco, i))),
                       key=lambda i: self.noms_ens[(eco, i)])
 
-    def sans_enseignant(self, m: dict, eco: int) -> list[tuple[str, str, int]]:
+    def matieres_de(self, matieres: list, eco: int, ens_id: str | None = None) -> list:
+        """Matieres (dans l'ordre de `matieres`) ou l'ecole — ou, avec
+        `ens_id`, cet enseignant — a au moins une cellule."""
+        sortie = []
+        for m in matieres:
+            cel, _ = self._du_cours(m)
+            if ens_id is None:
+                if any(c[I["ECO"]] == eco for c in cel):
+                    sortie.append(m)
+            elif ens_id in self._ids_enseignants(cel, eco):
+                sortie.append(m)
+        return sortie
+
+    def sans_enseignant(self, m, eco: int) -> list[tuple[str, str, int]]:
         cel, _ = self._du_cours(m)
+        # Le cours parent d'une matiere a competences double ses competences :
+        # seules ces dernieres comptent.
+        parents = {x["parent"] for x in _liste(m) if x["competences"]}
         return sorted(
             (c[I["CD_COURS"]], c[I["GROUPE"]], c[I["N_FINAL"]] or 0)
             for c in cel
-            if c[I["ECO"]] == eco and (c[I["CD_COURS"]] != m["parent"] or not m["competences"])
+            if c[I["ECO"]] == eco and c[I["CD_COURS"]] not in parents
             and not any(self.noms_ens.get((eco, i))
-                        for i in self._porteurs(eco, c[I["CD_COURS"]], c[I["GROUPE"]])))
+                        for i in self._porteurs(eco, c[I["ANNEE"]], c[I["CD_COURS"]], c[I["GROUPE"]])))
 
 
 def differe_g85(red: dict, red_g85: dict) -> bool:
     """La bascule des groupes exclus change-t-elle ce fichier ?"""
     return (red["cellules"] != red_g85["cellules"]
-            or red["cellules_questions"] != red_g85["cellules_questions"])
+            or red["cellules_questions"] != red_g85["cellules_questions"]
+            or red.get("cellules_criteres") != red_g85.get("cellules_criteres"))
 
 
 def a_absents(red: dict) -> bool:
     """Ce fichier compte-t-il un absent a l'epreuve ?"""
     return any(c[I[f"N_{p}_ABS"]] for c in red["cellules"] for p in ("BRUT", "MODR", "FINAL"))
+
+
+def noms_enseignants(red: dict) -> set:
+    """Noms d'enseignants portes par un payload reduit."""
+    return ({c[I["ENSEIGNANT"]] for c in red["cellules"] if c[I["ENSEIGNANT"]]}
+            | {c[IQ["ENSEIGNANT"]] for c in red["cellules_questions"] if c[IQ["ENSEIGNANT"]]}
+            | {c[IQ["ENSEIGNANT"]] for c in red.get("cellules_criteres") or []
+               if c[IQ["ENSEIGNANT"]]})
 
 
 def noms_eleves(cellules: list) -> set:

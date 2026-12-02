@@ -50,12 +50,17 @@ __CSS_PARTAGE__
 .data-table th.col-mod  { background: #975a16; }
 .data-table th.col-c1   { background: #2c7a7b; }
 .data-table th.col-somm { background: #6b46c1; }
+/* En-têtes de colonnes 2 pt plus petits que le corps du tableau. */
+.data-table thead th { font-size: calc(1em - 2pt); }
 .data-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
-/* Statistiques par groupe : chaque mesure a son PROPRE effectif (voir
+/* Statistiques détaillées : chaque mesure a son PROPRE effectif (voir
    celMesure()) — remplace l'ancien italique de ligne entière (petit-groupe),
    qui se fiait au seul effectif du résultat final pour toutes les colonnes. */
 .data-table td.petit-n { font-style: italic; }
 .data-table tr.ligne-objectif td { border-top: 2px solid #cbd5e0; }
+.data-table tr.ligne-ensemble td { background: #f7fafc; }
+/* Repère __NOM_CSS__ en tête de Statistiques par groupe : le trait le sépare d'en dessous. */
+.data-table tr.ligne-css td { border-top: none; border-bottom: 2px solid #cbd5e0; }
 .data-table .cible { color: #718096; font-size: .82rem; }
 .data-table .atteint { color: #276749; font-weight: 600; }
 .data-table .manque  { color: #9b2c2c; font-weight: 600; }
@@ -145,14 +150,59 @@ __CSS_PARTAGE__
    retire le symbole % des cases pour la même raison. Baisse la hauteur de
    ligne réelle, d'où le recalcul du max-height ci-dessous (15 lignes visées,
    pas 2,1rem/ligne comme dans les autres tables du rapport). */
-#groupes-box .data-table { font-size: 10px; }
+/* Compétence SANS épreuve ministérielle (ex. C1 Résoudre en mathématique) :
+   hachures diagonales sur les en-têtes de ses colonnes (Statistiques
+   combinées) ou de son tableau (Statistiques détaillées), pour la distinguer d'un coup d'œil
+   des compétences que l'épreuve modère. Les hachures se superposent à la
+   couleur d'en-tête existante (background-image, pas background). */
+/* En-têtes seulement : les cellules chiffrées restent lisibles sur fond uni. */
+.data-table th.hors-epreuve,
+.data-table.hors-epreuve th {
+    background-image: repeating-linear-gradient(135deg,
+        rgba(255, 255, 255, .22) 0 4px, transparent 4px 9px);
+}
+
+#groupes-box .data-table { font-size: 13px; }
+#groupes-box .data-table thead th { font-size: 12px; }
+/* Ligne de catégories (École, Examen ministériel, modérée, Modération,
+   Sommaire) : centrée, séparée de la ligne du dessous par un filet clair. */
+#groupes-box .data-table th.cat-colonnes {
+    text-align: center;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, .45);
+}
 #groupes-box .data-table th,
-#groupes-box .data-table td { padding: .15rem .3rem; }
+#groupes-box .data-table td { padding: .2rem .35rem; }
+/* Tableau complet (compétence porteuse de l'épreuve) : 14 colonnes de
+   mesure trop étroites pour leur libellé à cette taille — en-têtes de
+   mesure pivotés (lecture de bas en haut). Les 4 colonnes d'identité et le
+   tableau réduit (hors épreuve, colonnes larges) restent à l'horizontale. */
+#groupes-box .data-table:not(.hors-epreuve) thead tr:last-child th:nth-child(n+5) {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    text-align: left;
+    vertical-align: middle;
+    padding: .4rem 0;
+}
+
+/* Colonnes d'identité à largeur fixe, le reste réparti entre les mesures.
+   thead et chaque tbody tr étant des tables distinctes (voir plus bas), la
+   largeur est posée sur la 1re ligne d'en-tête (4 cases vides, sans
+   colspan, pour que table-layout: fixed la lise) ET sur chaque cellule. */
+#groupes-box .data-table thead tr:first-child th:nth-child(1),
+#groupes-box .data-table tbody td:nth-child(1) { width: 12%; }
+#groupes-box .data-table thead tr:first-child th:nth-child(2),
+#groupes-box .data-table tbody td:nth-child(2) { width: 5%; }
+#groupes-box .data-table thead tr:first-child th:nth-child(3),
+#groupes-box .data-table tbody td:nth-child(3) { width: 10%; }
+#groupes-box .data-table thead tr:first-child th:nth-child(4),
+#groupes-box .data-table tbody td:nth-child(4) { width: 5%; }
 
 /* Limiter la table des groupes à 15 lignes max avec défilement */
 #groupes-box .data-table tbody {
     display: block;
-    max-height: calc(15 * 1.3rem);
+    max-height: calc(15 * 1.9rem);
     overflow-y: auto;
 }
 #groupes-box .data-table thead {
@@ -183,9 +233,9 @@ __CSS_PARTAGE__
    La couleur porte le taux de réussite, la valeur reste écrite en clair —
    une carte de chaleur dont il faut deviner les chiffres n'est pas lisible
    pour qui distingue mal les teintes. */
-#questions-box { overflow-x: auto; }
-#questions-box .data-table { min-width: max-content; }
-#questions-box .data-table td.q-cell {
+:is(#questions-box, #criteres-box) { overflow-x: auto; }
+:is(#questions-box, #criteres-box) .data-table { min-width: max-content; }
+:is(#questions-box, #criteres-box) .data-table td.q-cell {
     text-align: center;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -193,23 +243,40 @@ __CSS_PARTAGE__
 }
 /* L'effectif, sous le pourcentage : nettement plus discret, parce qu'il sert
    à jauger la fiabilité de la case, pas à être lu case par case. */
-#questions-box .q-n { display: block; font-size: .72rem; color: #4a5568; opacity: .85; }
-#questions-box td.q-mince .q-pct { font-style: italic; }
+:is(#questions-box, #criteres-box) .q-n { display: block; font-size: .72rem; color: #4a5568; opacity: .85; }
+:is(#questions-box, #criteres-box) td.q-mince .q-pct { font-style: italic; }
 /* Case dont l'écart au __NOM_CSS__ passe le test de permutation. Le fond reste celui
    du taux — le marqueur AJOUTE une information, il n'en remplace aucune —, et
    il est porté par un contour et une flèche plutôt que par une couleur : la
    couleur est déjà prise, et une flèche se lit aussi à l'impression noir et
    blanc du rapport. */
-#questions-box td.q-signif { box-shadow: inset 0 0 0 2px #2d3748; }
-#questions-box .q-sig { font-size: .68rem; margin-left: .18rem; vertical-align: .12em; }
-#questions-box .data-table th.q-num { min-width: 3.2rem; text-align: center; }
+:is(#questions-box, #criteres-box) td.q-signif { box-shadow: inset 0 0 0 2px #2d3748; }
+:is(#questions-box, #criteres-box) .q-sig { font-size: .68rem; margin-left: .18rem; vertical-align: .12em; }
+:is(#questions-box, #criteres-box) .data-table th.q-num { min-width: 3.2rem; text-align: center; }
+/* Question décrite (fiche des descriptions) : le sujet s'écrit dans l'en-tête
+   de sa colonne, sous le numéro. En-têtes alignés en haut pour que les
+   numéros restent sur une même ligne quelle que soit la longueur du sujet. */
+:is(#questions-box, #criteres-box) .data-table thead th { vertical-align: top; }
+:is(#questions-box, #criteres-box) .data-table th.q-decrite { width: 7.5rem; min-width: 6rem; }
+:is(#questions-box, #criteres-box) .q-sujet {
+    display: block; margin-top: .25rem; font-weight: 400; font-size: .75rem;
+    line-height: 1.25; white-space: normal; hyphens: auto; color: #edf2f7 !important;
+}
+.meq-tip .tip-desc { display: block; margin-bottom: .2rem; font-style: italic; color: #4a5568; }
 /* Colonne d'identité figée à gauche : sans elle, faire défiler jusqu'à la
    question 25 fait perdre de vue DE QUEL groupe on lit la ligne. */
-#questions-box .data-table td.q-tete, #questions-box .data-table th.q-tete {
+:is(#questions-box, #criteres-box) .data-table td.q-tete, :is(#questions-box, #criteres-box) .data-table th.q-tete {
     position: sticky; left: 0; z-index: 2; background: #fff;
 }
-#questions-box .data-table th.q-tete { background: #4a5568; }
-#questions-box .data-table tr.ligne-objectif td.q-tete { background: #f7fafc; }
+:is(#questions-box, #criteres-box) .data-table th.q-tete { background: #4a5568; }
+:is(#questions-box, #criteres-box) .data-table tr.ligne-objectif td.q-tete { background: #f7fafc; }
+/* Analyse par critère : en-têtes de sous-critère sur plusieurs lignes. */
+#criteres-box .data-table th.crit-tete { width: 8rem; min-width: 6.5rem; white-space: normal; line-height: 1.25; }
+#criteres-box .data-table th.crit-tete small { font-weight: 400; opacity: .85; }
+/* Barre de filtre propre à une section : même gris que la barre globale,
+   sans la bordure bleue ni le collant. */
+.filtres-section { margin-bottom: .7rem; padding: .45rem .6rem; border: 1px solid #d0d0d0;
+    border-radius: 6px; background: rgba(245, 245, 245, .98); }
 
 /* Colonnes triables dans la table des groupes */
 #groupes-box .data-table th.sortable {
@@ -253,6 +320,7 @@ __CSS_PARTAGE__
                 <label for="f-vue">Niveau de vue</label>
                 <select id="f-vue" class="global-filter-select">
                     <option value="cssl">__NOM_CSS__</option>
+                    <option value="ecoles">Par écoles</option>
                     <option value="ecole">Une école</option>
                     <option value="groupe">Par groupe</option>
                     <option value="enseignant">Par enseignant</option>
@@ -295,13 +363,13 @@ __CSS_PARTAGE__
     </details>
 
     <details class="panel" id="sec-groupes" open>
-        <summary>Statistiques par groupe</summary>
+        <summary id="titre-groupes">Statistiques détaillées</summary>
         <div class="panel-body">
             <div id="groupes-box"></div>
             <details class="notes-metho">
                 <summary>Notes méthodologiques</summary>
                 <div class="notes-metho-corps">
-                    <p>Une ligne par groupe, sur la ou les compétences porteuses de l'épreuve (deux sections pour l'anglais, qui en a deux). Moyenne, % ≥ 60 et % ≥ __SEUIL_SANS_RISQUE__ pour chacune des quatre sources de note (note d'école, examen, note école modérée, résultat final), plus la modération moyenne et le poids réel de l'examen (décomposé au survol&nbsp;; voir les notes méthodologiques). <span id="lede-repere">La ligne de repère porte l'ensemble de l'école, ou l'école <em>sans</em> la sélection dès qu'un groupe ou un enseignant précis est choisi.</span> Ces mesures n'ont pas le même effectif : chaque case porte son propre n en infobulle (survol), et s'italique sous 10 élèves. Tableau large : défilement horizontal.</p>
+                    <p>Une ligne par groupe, sur la ou les compétences porteuses de l'épreuve (deux sections pour l'anglais, qui en a deux). Moyenne, % ≥ 60 et % ≥ __SEUIL_SANS_RISQUE__ pour chacune des quatre sources de note (note d'école, examen, note école modérée, résultat final), plus la modération moyenne et le poids réel de l'examen (décomposé au survol&nbsp;; voir les notes méthodologiques). <span id="lede-repere">Une ligne par école en vue « Par écoles », par enseignant en vue « Tous les enseignants »&nbsp;; un enseignant précis montre ses groupes, puis leur ensemble. La première ligne, le repère, porte toujours l'ensemble du __NOM_CSS__ et reste en tête au tri.</span> Ces mesures n'ont pas le même effectif : chaque case porte son propre n en infobulle (survol), et s'italique sous 10 élèves. Tableau large : défilement horizontal.</p>
                 </div>
             </details>
         </div>
@@ -332,6 +400,33 @@ __CSS_PARTAGE__
                 <div class="notes-metho-corps">
                     <p>Taux de réussite question par question, une ligne par groupe et une colonne par question, en sections séparées selon le type de question. Le taux est le score moyen rapporté au barème de la question&nbsp;: une question notée sur 4 où les élèves obtiennent 3 en moyenne se lit 75&nbsp;%. Les cases marquées ▲/▼ sont celles dont l'écart au __NOM_CSS__ résiste à un test de permutation&nbsp;— voir les notes méthodologiques.</p>
                     <div class="notes-dyn" id="notes-dyn-questions"></div>
+                </div>
+            </details>
+        </div>
+    </details>
+
+    <details class="panel" id="sec-criteres" open>
+        <summary>Analyse par critère de correction</summary>
+        <div class="panel-body">
+            <div class="filtres-section" id="filtres-criteres">
+                <div class="global-filters-menu">
+                    <div class="global-filter-item">
+                        <label for="f-seuil-critere">Critères cotés en lettres&nbsp;: % des copies cotées</label>
+                        <select id="f-seuil-critere" class="global-filter-select">
+                            <option value="A">A</option>
+                            <option value="B">B ou mieux</option>
+                            <option value="C" selected>C ou mieux</option>
+                            <option value="D">D ou mieux</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div id="criteres-box"></div>
+            <details class="notes-metho">
+                <summary>Notes méthodologiques</summary>
+                <div class="notes-metho-corps">
+                    <p>Cotes attribuées à la correction, critère par critère, une ligne par enseignant (ou par école) et une colonne par critère, la ligne du __NOM_CSS__ en tête. Pour un critère coté en lettres, la case donne le <strong>% d'élèves cotés au seuil choisi ou mieux</strong> (C par défaut, modifiable au-dessus du tableau). Pour un critère compté en erreurs, elle donne le <strong>nombre moyen d'erreurs</strong> par copie, en vert quand il est plus bas que celui du __NOM_CSS__ et en rouge quand il est plus haut. Le survol d'une case affiche la répartition complète des cotes, avec en contour la ligne du __NOM_CSS__ à la même échelle. Les libellés des critères se remplacent dans la fiche des descriptions (No question = code du critère).</p>
+                    <div class="notes-dyn" id="notes-dyn-criteres"></div>
                 </div>
             </details>
         </div>
@@ -377,7 +472,7 @@ __CSS_PARTAGE__
             <details class="notes-metho">
                 <summary>Notes méthodologiques</summary>
                 <div class="notes-metho-corps">
-                    <p>Deux distributions sur les élèves ayant la note d'école, la note modérée, l'épreuve et le résultat final. À gauche, le <strong>poids réel de l'examen pour chaque élève</strong>&nbsp;: <code>(résultat final − note d'école brute) / (examen − note d'école brute)</code>, soit le poids qu'il aurait fallu donner à l'examen, dans une moyenne avec la note d'école non modérée, pour obtenir son résultat final (prévu&nbsp;: __POIDS_EXAMEN_PCT__&nbsp;%). Il n'est calculé que si l'examen s'écarte d'au moins __SEUIL_ECART_POIDS__&nbsp;points de la note d'école&nbsp;; en deçà, le seul arrondi du résultat final le ferait varier de 0 à 100&nbsp;%. À droite, l'<strong>écart absolu entre le résultat final et la note d'école brute</strong>, en points, pour tous ces élèves. Ces graphiques ne montrent que des effectifs, aucun élève n'y est nommé.</p>
+                    <p>Deux distributions sur les élèves ayant la note d'école, la note modérée, l'épreuve et le résultat final. À gauche, le <strong>poids réel de l'examen pour chaque élève</strong>&nbsp;: <code>(résultat final − note d'école brute) / (examen − note d'école brute)</code>, soit le poids qu'il aurait fallu donner à l'examen, dans une moyenne avec la note d'école non modérée, pour obtenir son résultat final (prévu&nbsp;: __POIDS_EXAMEN_PCT__&nbsp;%). Il n'est calculé que si l'examen s'écarte d'au moins __SEUIL_ECART_POIDS__&nbsp;points de la note d'école&nbsp;; en deçà, le seul arrondi du résultat final le ferait varier de 0 à 100&nbsp;%. À droite, l'<strong>écart entre le résultat final et la note d'école brute</strong> (résultat final − note d'école brute), en points, pour tous ces élèves&nbsp;: positif quand le résultat final dépasse la note d'école, négatif quand il lui est inférieur. Ces graphiques ne montrent que des effectifs, aucun élève n'y est nommé.</p>
                     <div class="notes-dyn" id="notes-dyn-poids-eleves"></div>
                 </div>
             </details>
@@ -394,19 +489,19 @@ __CSS_PARTAGE__
                 <li>Les résultats obtenus hors __NOM_CSS__ (autre centre de services, école privée, formation aux adultes) sont écartés&nbsp;: ils figurent au relevé de l'élève mais ne sont pas des résultats de la commission.</li>
                 <li><strong>Quatre sources de note</strong>, à ne pas confondre&nbsp;: <em>note de l'école</em> (NOTE_ECOLE_BRUT, l'évaluation maison avant modération)&nbsp;; <em>épreuve MEQ</em> (NOTE_MINST_CONVR, l'épreuve seule)&nbsp;; <em>note modérée</em> (NOTE_ECOLE_MODR, la note d'école après modération)&nbsp;; <em>résultat final</em> (RESLT_FINAL, ce qui paraît au relevé, combinant les deux).</li>
                 <li><strong>La colonne « Sommaire » et les colonnes de compétence ne comptent pas les mêmes élèves</strong>, et aucune n'est fausse. Le ministère publie une ligne par code&nbsp;: le cours (063414 pour le CST) et chaque compétence (063410 Résoudre, 063420 Utiliser) sont des enregistrements distincts, et tous les élèves ne portent pas les trois. En 2025-2026, le CST compte ainsi 469 élèves au sommaire, 466 sur Résoudre et 417 sur Utiliser. L'écart est déjà dans l'export du ministère&nbsp;— aucun filtre du rapport ne l'introduit.__NOTE_SOMMAIRE__</li>
-                <li>La note d'épreuve n'est pas portée par le code du cours mais par une <strong>compétence précise</strong> — Théorie en science, Utiliser en mathématique, Écrire en français. Seule l'histoire la porte sur le cours lui-même. Les sections « Statistiques par groupe », « Transformation » et « Nuage » utilisent automatiquement la ou les compétences porteuses de l'épreuve — deux pour l'anglais (Communiquer et Écrire), une seule pour les autres matières.</li>
+                <li>La note d'épreuve n'est pas portée par le code du cours mais par une <strong>compétence précise</strong> — Théorie en science, Utiliser en mathématique, Écrire en français. Seule l'histoire la porte sur le cours lui-même. Les sections « Transformation » et « Nuage » utilisent automatiquement la ou les compétences porteuses de l'épreuve — deux pour l'anglais (Communiquer et Écrire), une seule pour les autres matières. « Statistiques détaillées » montre un tableau par compétence, dans l'ordre du programme&nbsp;: complet pour une compétence porteuse de l'épreuve, réduit au résultat final pour les autres (sans épreuve, la note d'école est le résultat final). Les compétences sans épreuve ministérielle ont des <strong>en-têtes hachurés</strong>, dans « Statistiques combinées » comme dans « Statistiques détaillées ». Chaque compétence est désignée par son numéro au programme et sa pondération dans le résultat du cours, p. ex. « C1 · Résoudre (30 %) ».</li>
                 <li><strong>Anglais&nbsp;: deux épreuves.</strong> L'interaction orale (Communiquer) et la production écrite (Écrire) portent chacune leur propre note d'épreuve pour le même élève. Elles restent deux compétences distinctes et ne sont jamais additionnées — les fusionner compterait chaque élève deux fois.</li>
-                <li id="note-vue-enseignant"><strong>Vue « enseignant »</strong>&nbsp;: le repère de comparaison est l'école <em>privée de cet enseignant</em>, pas l'école entière. Un enseignant ne se compare donc jamais à un ensemble qui l'inclut. Les enseignants sont désignés par leur prénom et l'initiale de leur nom.</li>
+                <li id="note-vue-enseignant"><strong>Repère de comparaison</strong>&nbsp;: à tous les niveaux de vue, le repère est l'ensemble du __NOM_CSS__ pour l'année et le cours — le même que celui du test de permutation. Les enseignants sont désignés par leur prénom et l'initiale de leur nom.</li>
                 <li>Un groupe de moins de <strong>5 élèves</strong> est compté dans les agrégats mais ses statistiques propres ne sont pas affichées&nbsp;: à cet effectif, une moyenne de groupe s'approche d'une donnée individuelle.</li>
-                <li><strong>Note d'école, épreuve, note modérée et résultat final n'ont pas le même effectif</strong>, dans « Statistiques combinées » comme dans « Statistiques par groupe »&nbsp;: tous les élèves ne portent pas les quatre notes (un élève peut avoir une note d'école sans note d'épreuve, ou l'inverse). « Statistiques combinées » affiche donc une ligne Effectif propre à chaque colonne. « Statistiques par groupe », dont chaque ligne combine plusieurs mesures, ne peut pas répéter quatre colonnes d'effectif sans les tripler&nbsp;: chaque case y porte son propre n en infobulle (survol) et s'italique sous 10 élèves, plutôt que de se fier à la seule colonne « Effectif » (celle du résultat final) comme dénominateur commun.</li>
+                <li><strong>Note d'école, épreuve, note modérée et résultat final n'ont pas le même effectif</strong>, dans « Statistiques combinées » comme dans « Statistiques détaillées »&nbsp;: tous les élèves ne portent pas les quatre notes (un élève peut avoir une note d'école sans note d'épreuve, ou l'inverse). « Statistiques combinées » affiche donc une ligne Effectif propre à chaque colonne. « Statistiques détaillées », dont chaque ligne combine plusieurs mesures, ne peut pas répéter quatre colonnes d'effectif sans les tripler&nbsp;: chaque case y porte son propre n en infobulle (survol) et s'italique sous 10 élèves, plutôt que de se fier à la seule colonne « Effectif » (celle du résultat final) comme dénominateur commun.</li>
                 <li><strong>Deux sections sont nominatives&nbsp;; le reste du rapport ne l'est pas.</strong> Le nuage note-école / note-MEQ porte un point par élève, avec son nom, son groupe et ses deux notes au survol — comme l'ancien projet. Le graphique de modération l'est aussi depuis qu'il affiche un point par élève d'un groupe précis (nom et écart au survol), plutôt qu'un point par groupe agrégé. Toutes les autres sections restent agrégées. Ce rapport circule sur le partage réseau&nbsp;: à diffuser en connaissance de cause.</li>
                 <li>Les moyennes et écarts-types se recalculent à la volée depuis des statistiques suffisantes (effectif, somme, somme des carrés), et les seuils depuis un histogramme de la note BRUTE (non arrondie)&nbsp;: un élève à 59,6&nbsp;% compte sous 60&nbsp;%, contrairement au rapport CCG qui arrondit chaque élève avant de le classer.</li>
                 <li>L'écart-type est celui d'un <strong>échantillon</strong> (dénominateur n−1), comme dans le rapport CCG et dans l'ancien projet.</li>
                 <li>La <strong>modération</strong> ne porte que sur les élèves ayant <strong>à la fois</strong> une note d'école et une note d'épreuve&nbsp;: la colonne «&nbsp;Modération&nbsp;» (note modérée − note brute), le graphique «&nbsp;Effet de la modération&nbsp;» et la transformation n'incluent jamais un élève absent à l'épreuve, et ne changent donc pas avec la case «&nbsp;Retirer les absents&nbsp;». La transformation se calcule au sein de chaque groupe&nbsp;; sur plusieurs groupes, c'est la moyenne (non pondérée) des transformations des groupes.</li>
                 <li><strong>Poids réel de l'examen.</strong> C'est le poids <em>p</em> de l'examen tel que <code>p × examen + (1 − p) × note d'école brute</code> reproduise au mieux le résultat final de chaque élève. Il est ajusté par moindres carrés sur les élèves ayant les quatre notes&nbsp;: <code>p = Σ(final − brute)(examen − brute) / Σ(examen − brute)²</code>. Un élève dont l'examen égale presque sa note d'école pèse donc très peu, puisque n'importe quel poids y donne le même résultat. Sans modération ni écrasement, <em>p</em> vaut exactement __POIDS_EXAMEN_PCT__&nbsp;%. La part de la modération vaut <code>(1 − __POIDS_EXAMEN_DEC__) × Σ(modérée − brute)(examen − brute) / Σ(examen − brute)²</code>&nbsp;: elle est positive quand la modération rapproche la note d'école de l'examen. Le reste est la part de l'écrasement (résultat final remplacé par l'examen quand celui-ci est meilleur) et des arrondis. Les deux parts s'additionnent exactement à l'écart au poids prévu. Les absents à l'épreuve n'y entrent jamais. Sous 5 élèves, le poids n'est pas affiché.</li>
-                __NOTE_CIBLES__<li>Carte de chaleur par question, marqueurs <strong>▲/▼</strong> — <em>test de permutation</em>. La question posée&nbsp;: le taux de réussite de cet <strong>enseignant</strong> à cette question s'écarte-t-il du taux du __NOM_CSS__ plus que le hasard du découpage des élèves en groupes ne l'expliquerait&nbsp;? On réattribue 10&nbsp;000 fois les élèves aux enseignants au hasard, à effectifs conservés, et l'on compte la fraction des tirages où l'écart au __NOM_CSS__ est au moins aussi grand que l'écart observé&nbsp;: c'est le <em>p</em>. Le tirage est déterministe — les chiffres ne bougent pas d'une ouverture à l'autre. Ce qui est permuté est le <strong>vecteur de réponses entier</strong> d'un élève, jamais une réponse isolée&nbsp;: un élève fort l'est sur toutes les questions à la fois, et permuter question par question resserrerait à tort la distribution nulle. Quatre réserves, toutes délibérées. <strong>1.</strong> Le test porte sur le taux <strong>brut</strong>, sans ajustement sur le niveau général de l'enseignant&nbsp;: un groupe globalement fort ressortira significatif sur beaucoup de questions à la fois, ce qui est une lecture de <em>niveau</em>, pas de <em>profil</em> — un ▲ ne désigne pas une question mieux enseignée que les autres. <strong>2.</strong> La comparaison se fait toujours au <strong>__NOM_CSS__ entier</strong> pour l'année et le cours<span class="note-reste">, y compris quand la ligne de repère affichée est « Reste de l'école »&nbsp;: la ligne du tableau et le marqueur ne répondent donc pas exactement à la même question</span>. <strong>3.</strong> Une épreuve pose une quinzaine de questions et le tableau aligne des dizaines d'enseignants&nbsp;: à 5&nbsp;% par case, une case sur vingt ressortirait sans que rien ne distingue personne. Le marqueur suit donc la <em>q-valeur</em> (correction FDR de Benjamini-Hochberg sur les questions d'un enseignant pour une épreuve), et non le <em>p</em> brut, qui reste lisible en infobulle. La colonne « Ensemble » résume des questions déjà testées&nbsp;: elle suit le <em>p</em>, sans correction. <strong>4.</strong> Une case de moins de 5 réponses n'est jamais marquée, et une case dont l'effectif ne correspond pas exactement à celui testé non plus — un filtre de groupe qui restreint la ligne d'un enseignant portant plusieurs groupes retire les marqueurs plutôt que d'en montrer d'empruntés. Précalculé par <code>le module de calcul</code> à la construction de la base&nbsp;: le test exige les réponses élève par élève, que le rapport n'embarque pas. Une base construite sans cette étape affiche la carte sans marqueurs.</li>
+                __NOTE_CIBLES__<li>Carte de chaleur par question, marqueurs <strong>▲/▼</strong> — <em>test de permutation</em>. La question posée&nbsp;: le taux de réussite de cet <strong>enseignant</strong> à cette question s'écarte-t-il du taux du __NOM_CSS__ plus que le hasard du découpage des élèves en groupes ne l'expliquerait&nbsp;? On réattribue 10&nbsp;000 fois les élèves aux enseignants au hasard, à effectifs conservés, et l'on compte la fraction des tirages où l'écart au __NOM_CSS__ est au moins aussi grand que l'écart observé&nbsp;: c'est le <em>p</em>. Le tirage est déterministe — les chiffres ne bougent pas d'une ouverture à l'autre. Ce qui est permuté est le <strong>vecteur de réponses entier</strong> d'un élève, jamais une réponse isolée&nbsp;: un élève fort l'est sur toutes les questions à la fois, et permuter question par question resserrerait à tort la distribution nulle. Quatre réserves, toutes délibérées. <strong>1.</strong> Le test porte sur le taux <strong>brut</strong>, sans ajustement sur le niveau général de l'enseignant&nbsp;: un groupe globalement fort ressortira significatif sur beaucoup de questions à la fois, ce qui est une lecture de <em>niveau</em>, pas de <em>profil</em> — un ▲ ne désigne pas une question mieux enseignée que les autres. <strong>2.</strong> La comparaison se fait toujours au <strong>__NOM_CSS__ entier</strong> pour l'année et le cours, comme la ligne de repère du tableau. <strong>3.</strong> Une épreuve pose une quinzaine de questions et le tableau aligne des dizaines d'enseignants&nbsp;: à 5&nbsp;% par case, une case sur vingt ressortirait sans que rien ne distingue personne. Le marqueur suit donc la <em>q-valeur</em> (correction FDR de Benjamini-Hochberg sur les questions d'un enseignant pour une épreuve), et non le <em>p</em> brut, qui reste lisible en infobulle. La colonne « Ensemble » résume des questions déjà testées&nbsp;: elle suit le <em>p</em>, sans correction. <strong>4.</strong> Une case de moins de 5 réponses n'est jamais marquée, et une case dont l'effectif ne correspond pas exactement à celui testé non plus — un filtre de groupe qui restreint la ligne d'un enseignant portant plusieurs groupes retire les marqueurs plutôt que d'en montrer d'empruntés. Précalculé par <code>le module de calcul</code> à la construction de la base&nbsp;: le test exige les réponses élève par élève, que le rapport n'embarque pas. Une base construite sans cette étape affiche la carte sans marqueurs.</li>
                 <li><strong>Absents à l'épreuve.</strong> Un élève absent a « ABS » comme résultat final sur la compétence qui porte l'épreuve&nbsp;: il n'a donc ni résultat final ni note d'examen dans cette colonne, mais sa note d'école et sa note modérée y sont comptées. Il reste aussi compté au Sommaire et sur les autres compétences, où le ministère lui attribue un résultat (l'absence y pèse comme un zéro sur la part de la compétence évaluée par l'épreuve). La case «&nbsp;Retirer les absents à l'épreuve&nbsp;» les retire de toutes les colonnes et de toutes les sections à la fois. Ils n'entrent jamais dans la modération (voir plus bas), cochée ou non. Un élève qui a une note d'épreuve sur une autre ligne du même cours n'est pas considéré absent.</li>
-                <li>Le groupe <strong>85</strong> est exclu (élèves sans groupe-cours assigné), comme dans l'ancien projet. Les codes Sommaire ne portent pas de numéro de groupe&nbsp;: ils ne sont donc lisibles qu'au niveau de l'école.</li>
+                <li>__NOTE_GROUPES_EXCLUS__Les codes Sommaire ne portent pas de numéro de groupe&nbsp;: ils ne sont donc lisibles qu'au niveau de l'école.</li>
             </ul>
         </div>
     </details>
@@ -433,8 +528,22 @@ const CELLULES_QUESTIONS_SANS_G85 = __CELLULES_QUESTIONS_JSON__;
 const CELLULES_QUESTIONS_AVEC_G85 = __CELLULES_QUESTIONS_G85_JSON__;
 let CELLULES_QUESTIONS = CELLULES_QUESTIONS_SANS_G85;
 const CHAMPS_QUESTIONS = __CHAMPS_QUESTIONS_JSON__;
+/* Cotes par critère de correction (français écriture), même forme que les
+   cellules par question : TYPE_QUEST = critère, NO_QUEST = sous-critère,
+   DISTRIB = comptes par cote (lettre ou nombre d'erreurs). */
+const CELLULES_CRITERES_SANS_G85 = __CELLULES_CRITERES_JSON__;
+const CELLULES_CRITERES_AVEC_G85 = __CELLULES_CRITERES_G85_JSON__;
+let CELLULES_CRITERES = CELLULES_CRITERES_SANS_G85;
+const LIBELLES_CRITERES = __LIBELLES_CRITERES_JSON__;
 const CELLULES_PERM = __CELLULES_PERM_JSON__;
 const CHAMPS_PERM = __CHAMPS_PERM_JSON__;
+/* Descriptions des questions (fiche Excel) : [cours, année, type, no, texte].
+   Un type vide vaut pour tous les types de ce numéro. */
+const DESCRIPTIONS = __DESCRIPTIONS_JSON__;
+const DESCRIPTION_PAR_CLE = new Map(DESCRIPTIONS.map(d => [[d[0], d[1], d[2], d[3]].join("|"), d[4]]));
+const descriptionQuestion = (code, annee, type, no) =>
+    DESCRIPTION_PAR_CLE.get([code, annee, type, no].join("|"))
+    ?? DESCRIPTION_PAR_CLE.get([code, annee, "", no].join("|")) ?? "";
 const ECOLES = __ECOLES_JSON__;
 const ANNEES = __ANNEES_JSON__;
 const MATIERES = __MATIERES_JSON__;
@@ -442,6 +551,12 @@ const CHAMPS = __CHAMPS_JSON__;
 const SEUIL_PASSAGE = __SEUIL_PASSAGE_JSON__;
 const SEUIL_SANS_RISQUE = __SEUIL_SANS_RISQUE_JSON__;
 const OBJECTIFS_PASSAGE = __OBJECTIFS_PASSAGE_JSON__;
+const OBJECTIFS_SANS_RISQUE = __OBJECTIFS_SANS_RISQUE_JSON__;
+/* Objectif d'une école : {eco: %} (toutes matières) ou {eco: {cle: %}}. */
+const objectifEcole = (table, eco, cle) => {
+    const o = table[eco];
+    return (o != null && typeof o === "object") ? (o[cle] ?? null) : (o ?? null);
+};
 /* Cible de « zone sans risque » par matière ({cle: %}) et son libellé — vide par défaut. */
 const CIBLES = __CIBLES_JSON__;
 const NOM_CIBLE = __NOM_CIBLE_JSON__;
@@ -463,6 +578,14 @@ const QUESTIONS_DISPONIBLES = __QUESTIONS_JSON__;
 const EXPORT = __EXPORT_MODE_JSON__;
 const EXPORT_ENS = EXPORT && EXPORT.type === "enseignant";
 const EXPORT_ECOLE = EXPORT && EXPORT.type === "ecole";
+/* Export école « détaillé » (EXPORT.detail) : ses cellules gardent groupe et
+   enseignant, et le menu de vue propose « Résultats combinés », « Par
+   groupe » et « Par enseignant ». Sans detail, groupe et enseignant ont été
+   vidés par la réduction : seule la vue combinée existe. */
+const EXPORT_ECOLE_DETAIL = EXPORT_ECOLE && !!EXPORT.detail;
+/* L'école doit-elle se lire en UNE ligne (questions, infobulles) ? Export
+   école non détaillé, ou détaillé en vue « Résultats combinés ». */
+const ecoleFusionnee = () => EXPORT_ECOLE && (!EXPORT_ECOLE_DETAIL || state.vue === "ecole");
 
 /* Indices positionnels du payload. Figés : CHAMPS (Python) et C (ici)
    décrivent la même liste, dans le même ordre. */
@@ -535,18 +658,6 @@ function fusionner(cellules, prefixe) {
     return acc;
 }
 
-/* Repère « laisser-un-dehors » : l'ensemble MOINS un sous-ensemble.
-   Exact, parce que n, som, somcar et l'histogramme sont additifs. */
-function soustraire(tout, part) {
-    const r = { n: tout.n - part.n, som: tout.som - part.som,
-                somcar: tout.somcar - part.somcar, hist: new Map(tout.hist) };
-    for (const [v, c] of part.hist) {
-        const reste = (r.hist.get(v) || 0) - c;
-        if (reste > 0) r.hist.set(v, reste); else r.hist.delete(v);
-    }
-    return r;
-}
-
 const moyenne = s => s.n ? s.som / s.n : null;
 
 /* Écart-type ÉCHANTILLON (n−1), comme aggregate_ccg.stdev_echantillon().
@@ -578,8 +689,8 @@ function partAuDessus(s, seuil) {
      - modération : (1 − POIDS_EXAMEN) × Σ(M−B)(E−B) / Σ(E−B)² ;
      - écrasement et arrondis : le reste, c'est-à-dire l'écart entre F et la
        pondération officielle de la note modérée et de l'examen.
-   Les trois sommes s'additionnent : groupes, école, __NOM_CSS__ et « reste
-   de l'école » (par soustraction) en découlent exactement. Les absents à
+   Les trois sommes s'additionnent : groupes, enseignants, écoles et
+   __NOM_CSS__ en découlent exactement. Les absents à
    l'épreuve n'y entrent jamais (ils n'ont pas de note d'examen).
    --------------------------------------------------------------------- */
 
@@ -593,10 +704,6 @@ function sommesPoids(cellules) {
         s.eb2 += c[C.SOM_POIDS_EB2] || 0;
     }
     return s;
-}
-
-function moinsPoids(a, b) {
-    return { n: a.n - b.n, fb: a.fb - b.fb, mb: a.mb - b.mb, eb2: a.eb2 - b.eb2 };
 }
 
 /* null sous N_MIN élèves, ou si l'examen égale la note d'école pour tous
@@ -619,17 +726,6 @@ function titrePoids(p, n) {
         + `modération ${fmtPts(p.moderation)} pts, écrasement et arrondis ${fmtPts(p.ecrasement)} pts — n = ${n}`;
 }
 
-/* Le repère du poids réel, mêmes règles que reference() / referenceCssl()
-   (f désigne laquelle des deux), mais sur les sommes du poids. */
-function referencePoids(f, code) {
-    if (f === referenceCssl) return EXPORT_ENS ? sommesPoids(cellulesCours(code)) : null;
-    if (EXPORT_ENS) return null;
-    if ((state.vue === "enseignant" && state.enseignant) || (state.vue === "groupe" && state.groupe)) {
-        return moinsPoids(sommesPoids(cellulesEcole(code, state.ecole)), sommesPoids(selection(code)));
-    }
-    if (state.vue === "cssl") return null;
-    return sommesPoids(cellulesCours(code));
-}
 
 /* ---------------------------------------------------------------------
    État et sélection
@@ -647,23 +743,38 @@ const state = {
 
 const matiereCourante = () => MATIERES.find(m => m.cle === state.matiere) || MATIERES[0];
 
+/* Vues sur l'ensemble du __NOM_CSS__ : « __NOM_CSS__ » (une ligne par groupe
+   dans Statistiques détaillées) et « Par écoles » (une ligne par école).
+   Toutes les autres sections les traitent à l'identique. */
+const vueCss = () => state.vue === "cssl" || state.vue === "ecoles";
+
 /* Toutes les compétences d'une matière — une colonne par compétence dans le
    tableau « Statistiques combinées ». L'histoire n'a pas de code de
    compétence propre (l'épreuve est portée par le cours) : le cours lui-même
    tient lieu de colonne unique. */
 function competencesEffectives(m) {
-    return m.competences.length ? m.competences : [[m.parent, "Résultat du cours"]];
+    return m.competences.length
+        ? m.competences.map(([code, nom]) => [code, libelleCompetence(m, code, nom)])
+        : [[m.parent, "Résultat du cours"]];
+}
+
+/* Libellé affiché d'une compétence : son numéro au programme et sa
+   pondération dans le résultat du cours (m.ponderations), p. ex.
+   « C1 · Résoudre (30 %) ». Le nom seul si la matière n'en déclare pas. */
+function libelleCompetence(m, code, nom) {
+    const p = (m.ponderations || {})[code];
+    return p ? `${p[0]} · ${nom} (${p[1]} %)` : nom;
 }
 
 /* Les compétences porteuses d'une note d'épreuve (m.exam) : celles sur
-   lesquelles Statistiques par groupe / Transformation / Nuage / Modération
+   lesquelles Statistiques détaillées / Transformation / Nuage / Modération
    peuvent calculer quelque chose. Une seule pour la plupart des matières,
    deux pour l'anglais (interaction orale et production écrite, jamais
    fusionnées — voir MATIERES plus haut). */
 function competencesExamen(m) {
     return m.exam.map(code => {
         const trouve = m.competences.find(c => c[0] === code);
-        return [code, trouve ? trouve[1] : "Résultat du cours"];
+        return [code, trouve ? libelleCompetence(m, code, trouve[1]) : "Résultat du cours"];
     });
 }
 
@@ -680,7 +791,7 @@ function cellulesEcole(code, eco) {
    représentent. La vue « enseignant » ne retient que ses groupes ; la vue
    « groupe », si un groupe précis est choisi, n'en retient que celui-là. */
 function selection(code) {
-    if (state.vue === "cssl") return cellulesCours(code);
+    if (vueCss()) return cellulesCours(code);
     const base = cellulesEcole(code, state.ecole);
     if (state.vue === "enseignant" && state.enseignant) {
         return base.filter(c => c[C.ENSEIGNANT_ID] === state.enseignant);
@@ -691,40 +802,14 @@ function selection(code) {
     return base;
 }
 
-/* Le repère auquel comparer la sélection.
-   - vue enseignant : son école SANS lui (laisser-un-dehors) ;
-   - vue groupe, un groupe précis choisi : l'école SANS ce groupe (même principe) ;
-   - vue école/groupe (tous groupes) : l'ensemble du __NOM_CSS__ ;
-   - vue __NOM_CSS__ : aucun repère (elle EST le tout). */
-function reference(code, prefixe) {
-    /* Export enseignant : pas de « Reste de l'école » (demande explicite),
-       le seul repère est le __NOM_CSS__ — voir referenceCssl(). */
-    if (EXPORT_ENS) return null;
-    if (state.vue === "enseignant" && state.enseignant) {
-        const ecole = fusionner(cellulesEcole(code, state.ecole), prefixe);
-        const lui = fusionner(selection(code), prefixe);
-        return { serie: soustraire(ecole, lui), nom: "Reste de l'école" };
-    }
-    if (state.vue === "groupe" && state.groupe) {
-        const ecole = fusionner(cellulesEcole(code, state.ecole), prefixe);
-        const lui = fusionner(selection(code), prefixe);
-        return { serie: soustraire(ecole, lui), nom: "Reste de l'école" };
-    }
-    if (state.vue === "cssl") return null;
-    return { serie: fusionner(cellulesCours(code), prefixe), nom: "__NOM_CSS__" };
-}
-
-/* Export enseignant : le __NOM_CSS__, SEUL repère (reference() y rend null).
-   null ailleurs — reference() porte déjà le __NOM_CSS__ en vue école. */
-function referenceCssl(code, prefixe) {
-    if (!EXPORT_ENS) return null;
-    return { serie: fusionner(cellulesCours(code), prefixe), nom: "__NOM_CSS__" };
-}
-
 /* Noms courts imposés pour les 4 écoles secondaires, plutôt que le nom
    NOM_ECO complet — même liste que SCHOOL_SHORT_CODES côté Python
    (generateur_master.py), clé = champ ECO. */
 const NOMS_COURTS_ECOLES = __NOMS_COURTS_JSON__;
+/* Libellé affiché d'un numéro de groupe ({numéro: libellé}, ex. 85 -> École
+   maison) ; le numéro lui-même sinon. Le filtrage garde le numéro brut. */
+const LIBELLES_GROUPES = __LIBELLES_GROUPES_JSON__;
+const libGroupe = g => LIBELLES_GROUPES[g] || g;
 const nomEcole = id => NOMS_COURTS_ECOLES[id]
     || (ECOLES.find(e => String(e.id) === String(id)) || {}).nom
     || ("École " + id);
@@ -757,9 +842,14 @@ function majEnseignants() {
             if (c[C.ENSEIGNANT_ID] && c[C.ENSEIGNANT]) vus.set(c[C.ENSEIGNANT_ID], c[C.ENSEIGNANT]);
         }
     }
-    const opts = [...vus.entries()]
-        .sort((a, b) => a[1].localeCompare(b[1], "fr"))
-        .map(([id, nom]) => ({ v: id, l: nom }));
+    /* « Tous les enseignants » en tête (v = "") : une ligne par enseignant
+       dans Statistiques détaillées, l'école entière ailleurs — selection()
+       rend l'école quand state.enseignant est vide. Pas en export enseignant,
+       dont l'enseignant est figé. */
+    const opts = (EXPORT_ENS || !vus.size ? [] : [{ v: "", l: "Tous les enseignants" }]).concat(
+        [...vus.entries()]
+            .sort((a, b) => a[1].localeCompare(b[1], "fr"))
+            .map(([id, nom]) => ({ v: id, l: nom })));
     if (!opts.length) opts.push({ v: "", l: "Aucun enseignant identifié" });
     if (!opts.some(o => o.v === state.enseignant)) state.enseignant = opts[0].v;
     remplirSelect($("#f-enseignant"), opts, state.enseignant);
@@ -783,7 +873,7 @@ function majGroupes() {
        entière, que ce fichier ne montre pas (seul repère : le __NOM_CSS__). */
     const opts = (EXPORT_ENS ? [] : [{ v: "", l: "Tous les groupes" }]).concat(
         [...vus].sort((a, b) => String(a).localeCompare(String(b), "fr", { numeric: true }))
-            .map(g => ({ v: g, l: g }))
+            .map(g => ({ v: g, l: libGroupe(g) }))
     );
     if (!opts.length) opts.push({ v: "", l: "Aucun groupe" });
     if (!opts.some(o => o.v === state.groupe)) state.groupe = opts[0].v;
@@ -792,9 +882,9 @@ function majGroupes() {
 
 function majVisibiliteControles() {
     /* Export : une seule école et au plus un enseignant, déjà dans le titre. */
-    $("#item-ecole").style.display = state.vue === "cssl" || EXPORT ? "none" : "";
+    $("#item-ecole").style.display = vueCss() || EXPORT ? "none" : "";
     $("#item-groupe").style.display = state.vue === "groupe" ? "" : "none";
-    $("#item-enseignant").style.display = state.vue === "enseignant" && !EXPORT ? "" : "none";
+    $("#item-enseignant").style.display = state.vue === "enseignant" && !EXPORT_ENS ? "" : "none";
 }
 
 /* ---------------------------------------------------------------------
@@ -866,16 +956,21 @@ function rendreStats() {
     const box = $("#stats-box");
 
     const sommaire = colonneSommaire(m);
-    const groupes = comps.map(([code, nom]) => ({
-        nom, exam: m.exam.includes(code), cols: colonnesCompetence(m, code),
-    })).concat(sommaire ? [sommaire] : []);
+    /* horsEpreuve : compétence sans épreuve ministérielle — ses colonnes sont
+       hachurées. Pas le Sommaire, qui résume le cours et non une compétence. */
+    const groupes = comps.map(([code, nom]) => {
+        const exam = m.exam.includes(code);
+        const cols = colonnesCompetence(m, code).map(c => ({ ...c, horsEpreuve: !exam }));
+        return { nom, exam, horsEpreuve: !exam, cols };
+    }).concat(sommaire ? [sommaire] : []);
     const toutesColonnes = groupes.flatMap(g => g.cols);
 
     if (!toutesColonnes.some(c => c.serie.n)) {
         box.innerHTML = `<p class="section-vide">Aucune donnée pour cette sélection.</p>`;
         return;
     }
-    const objPassage = OBJECTIFS_PASSAGE[state.ecole];
+    const objPassage = objectifEcole(OBJECTIFS_PASSAGE, state.ecole, m.cle);
+    const objSansRisque = objectifEcole(OBJECTIFS_SANS_RISQUE, state.ecole, m.cle);
 
     /* Aucune cellule ne porte le symbole % : répété identiquement sur toute
        une ligne, il n'ajoute rien. L'unité est donnée UNE SEULE FOIS, dans
@@ -891,16 +986,20 @@ function rendreStats() {
            comparaisons d'effectif. */
         { nom: "Effectif", f: (s, c) => c.p === "MODERATION" ? "—" : (s.n || "—") },
         { nom: "Moyenne (%)", f: (s, c) => fmt(moyenne(s), 1) },
-        { nom: "Écart-type", f: (s, c) => fmt(ecartType(s), 2) },
+        /* Pas d'écart-type sous Modération : la dispersion d'un écart en
+           points (modérée − brute) n'est pas lue comme celle d'une note. */
+        { nom: "Écart-type", f: (s, c) => c.p === "MODERATION" ? "—" : fmt(ecartType(s), 2) },
         {
-            nom: `% élèves zone sans risque (≥ ${SEUIL_SANS_RISQUE} %)`,
+            nom: "% zone S.R.", seuil: SEUIL_SANS_RISQUE,
+            titre: `% d'élèves en zone sans risque (≥ ${SEUIL_SANS_RISQUE} %)`,
             f: (s, c) => c.p === "MODERATION" ? "—" : fmt(partAuDessus(s, SEUIL_SANS_RISQUE), 1),
-            cible: CIBLES[m.cle] ?? null, cibleNom: NOM_CIBLE,
+            cibles: [[NOM_CIBLE, CIBLES[m.cle] ?? null], ["objectif école", objSansRisque]],
         },
         {
-            nom: `% élèves ayant la note de passage (≥ ${SEUIL_PASSAGE} %)`,
+            nom: "Taux de réussite (%)", seuil: SEUIL_PASSAGE,
+            titre: `% d'élèves ayant la note de passage (≥ ${SEUIL_PASSAGE} %)`,
             f: (s, c) => c.p === "MODERATION" ? "—" : fmt(partAuDessus(s, SEUIL_PASSAGE), 1),
-            cible: objPassage, cibleNom: "objectif école",
+            cibles: [["objectif école", objPassage]],
         },
     ];
 
@@ -917,28 +1016,31 @@ function rendreStats() {
        modération/final quand la compétence porte l'épreuve, réduite au
        résultat final sinon. */
     let html = `<table class="data-table"><thead><tr><th class="col-ind" rowspan="2">Indicateur</th>`;
-    for (const g of groupes) html += `<th class="col-ind grp-sep" colspan="${g.cols.length}">${esc(g.nom)}</th>`;
+    const TITRE_HORS_EPREUVE = "Compétence sans épreuve ministérielle : résultat final = note d'école";
+    const attrHors = h => h ? ` title="${esc(TITRE_HORS_EPREUVE)}"` : "";
+    for (const g of groupes) html += `<th class="col-ind grp-sep${g.horsEpreuve ? " hors-epreuve" : ""}"${attrHors(g.horsEpreuve)} colspan="${g.cols.length}">${esc(g.nom)}</th>`;
     html += `</tr><tr>`;
     for (const g of groupes) g.cols.forEach((c, j) => {
-        html += `<th class="${c.cls}${j === 0 ? " grp-sep" : ""}">${esc(c.nom)}</th>`;
+        html += `<th class="${c.cls}${j === 0 ? " grp-sep" : ""}${c.horsEpreuve ? " hors-epreuve" : ""}"${attrHors(c.horsEpreuve)}>${esc(c.nom)}</th>`;
     });
     html += `</tr></thead><tbody>`;
 
     for (const l of lignes) {
-        html += `<tr${l.cible != null ? ' class="ligne-objectif"' : ""}><td>${esc(l.nom)}`;
-        if (l.cible != null) html += ` <span class="cible">(${l.cibleNom} ${fmt(l.cible, 1)} %)</span>`;
+        const cibles = (l.cibles || []).filter(([, v]) => v != null);
+        html += `<tr${cibles.length ? ' class="ligne-objectif"' : ""}><td${l.titre ? ` title="${esc(l.titre)}"` : ""}>${esc(l.nom)}`;
+        for (const [nomCible, v] of cibles) html += ` <span class="cible">(${esc(nomCible)} ${fmt(v, 1)} %)</span>`;
         html += `</td>`;
+        /* Vert/rouge : l'objectif école s'il existe (dernier de la liste), sinon la cible générale. */
+        const cible = cibles.length ? cibles[cibles.length - 1][1] : null;
         toutesColonnes.forEach((c, i) => {
             const v = l.f(c.serie, c);
             let cls = "num";
             /* Vert/rouge uniquement sur les lignes porteuses d'une cible, et
                seulement sur la source qui la chiffre : la cible se mesure au
                résultat final, pas à la note d'école. */
-            if (l.cible != null && c.p === "FINAL" && c.serie.n) {
-                const val = l.nom.includes("sans risque")
-                    ? partAuDessus(c.serie, SEUIL_SANS_RISQUE)
-                    : partAuDessus(c.serie, SEUIL_PASSAGE);
-                if (val != null) cls += val >= l.cible ? " atteint" : " manque";
+            if (cible != null && c.p === "FINAL" && c.serie.n) {
+                const val = partAuDessus(c.serie, l.seuil);
+                if (val != null) cls += val >= cible ? " atteint" : " manque";
             }
             if (debutsGroupe.has(i)) cls += " grp-sep";
             html += `<td class="${cls}">${esc(v)}</td>`;
@@ -968,7 +1070,7 @@ function ecrireNotes(id, html) {
     if (el) el.innerHTML = html;
 }
 
-/* Cellule numérique de « Statistiques par groupe » : Moyenne école, Moyenne
+/* Cellule numérique de « Statistiques détaillées » : Moyenne école, Moyenne
    épreuve, Résultat final et Modération n'ont chacune PAS le même effectif —
    tous les élèves ne portent pas les quatre notes (voir « DEUX EFFECTIFS »
    dans l'en-tête de le module de calcul). Une seule colonne « Effectif »
@@ -1004,33 +1106,48 @@ function celPoids(s) {
 
 function rendreGroupes() {
     const m = matiereCourante();
-    const comps = competencesExamen(m);
+    /* Toutes les compétences, dans l'ordre du programme : tableau complet pour
+       celles qui portent l'épreuve, tableau réduit au résultat final pour les
+       autres (sans épreuve, note d'école = résultat final). */
+    const comps = competencesEffectives(m);
     const box = $("#groupes-box");
     let out = "";
+    /* Une ligne par école (vue « Par écoles »), par enseignant (« Tous les
+       enseignants ») ou par groupe (partout ailleurs). */
+    const mode = state.vue === "ecoles" ? "ecoles"
+               : state.vue === "enseignant" && !state.enseignant ? "enseignants" : "groupes";
+    const unEnseignant = state.vue === "enseignant" && !!state.enseignant;
+    $("#titre-groupes").textContent = mode === "ecoles" ? "Statistiques détaillées par école"
+        : mode === "enseignants" ? "Statistiques détaillées par enseignant" : "Statistiques détaillées";
 
     comps.forEach(([code, nom], i) => {
         if (comps.length > 1) out += sousTitreCompetence(nom, i === 0);
         const cel = selection(code);
-        /* Les codes Sommaire ne portent pas de numéro de groupe (vérifié sur
-           les données) : la ventilation par groupe n'existe que sur les
-           compétences. */
-        const parGroupe = new Map();
-        for (const c of cel) {
-            /* Combiner l'école et le groupe pour éviter de fusionner les groupes
-               portant le même numéro dans des écoles différentes. */
-            const eco = c[C.ECO];
-            const num = c[C.GROUPE] || "(sans groupe)";
-            const g = eco ? `${eco}|${num}` : num;
-            if (!parGroupe.has(g)) parGroupe.set(g, []);
-            parGroupe.get(g).push(c);
-        }
         if (!cel.length) {
             out += `<p class="section-vide">Aucune donnée pour cette compétence.</p>`;
             return;
         }
-        if (parGroupe.size <= 1 && parGroupe.has("(sans groupe)")) {
+        /* Les codes Sommaire ne portent pas de numéro de groupe (vérifié sur
+           les données) : la ventilation par groupe n'existe que sur les
+           compétences. */
+        if (mode === "groupes" && cel.every(c => !c[C.GROUPE])) {
             out += `<p class="section-vide">Cette compétence ne porte pas de numéro de groupe.</p>`;
             return;
+        }
+        /* Une ligne par école, par enseignant ou par groupe selon `mode`.
+           La clé garde toujours l'école : deux écoles peuvent réutiliser le
+           même numéro de groupe ou le même code d'enseignant. */
+        const cleLigne = c => {
+            const eco = c[C.ECO] || "";
+            if (mode === "ecoles") return `${eco}`;
+            if (mode === "enseignants") return `${eco}|${c[C.ENSEIGNANT_ID] || "(sans enseignant)"}`;
+            return `${eco}|${c[C.GROUPE] || "(sans groupe)"}`;
+        };
+        const parLigne = new Map();
+        for (const c of cel) {
+            const g = cleLigne(c);
+            if (!parLigne.has(g)) parLigne.set(g, []);
+            parLigne.get(g).push(c);
         }
 
         /* Moyenne / ≥60 / ≥seuil pour CHACUNE des quatre sources de note (mêmes
@@ -1038,71 +1155,96 @@ function rendreGroupes() {
            d'en-tête col-c2/col-meq/col-mod/col-somm) — pas seulement pour le
            résultat final comme avant. La Modération (col-c1) reste seule avec
            sa moyenne : un écart signé n'a pas de zone « ≥ seuil » sensée. */
-        let html = `<table class="data-table"><thead><tr>
+        const avecExamen = m.exam.includes(code);
+        /* Ligne de catégories au-dessus des en-têtes de colonne. Pas de
+           rowspan sur les colonnes d'identité : le tri repère la colonne
+           cliquée par th.cellIndex, qui doit rester égal à son rang dans la
+           ligne du dessous. */
+        const numComp = ((m.ponderations || {})[code] || [])[0];
+        const prefixe = numComp ? `${numComp} ` : "";
+        const categorie = (cls, n, lib) => `<th class="${cls} cat-colonnes" colspan="${n}">${esc(lib)}</th>`;
+        const ligneCategories = `<tr>${'<th class="col-ind cat-colonnes"></th>'.repeat(4)}`
+            + (avecExamen
+                ? categorie("col-c2", 3, `${prefixe}École`)
+                  + categorie("col-meq", 3, "Examen ministériel")
+                  + categorie("col-mod", 3, `${prefixe}modérée`)
+                  + categorie("col-c1", 2, "Modération")
+                : "")
+            + categorie("col-somm", 3, "Sommaire") + `</tr>`;
+        let html = `<table class="data-table${avecExamen ? "" : " hors-epreuve"}"${avecExamen ? "" : ` title="Compétence sans épreuve ministérielle : résultat final = note d'école"`}><thead>${ligneCategories}<tr>
             <th class="col-ind sortable" data-sort="ecole">École</th><th class="col-ind sortable" data-sort="groupe">Groupe</th><th class="col-ind sortable" data-sort="enseignant">Enseignant</th>
-            <th class="col-ind sortable" data-sort="effectif">Effectif</th>
+            <th class="col-ind sortable" data-sort="effectif">Effectif</th>`
+            + (avecExamen ? `
             <th class="col-c2 sortable" data-sort="moy-ecole">Moy. école</th><th class="col-c2 sortable" data-sort="p60-ecole">≥${SEUIL_PASSAGE} école</th><th class="col-c2 sortable" data-sort="p74-ecole">≥${SEUIL_SANS_RISQUE} école</th>
             <th class="col-meq sortable" data-sort="moy-meq">Moy. examen</th><th class="col-meq sortable" data-sort="p60-meq">≥${SEUIL_PASSAGE} examen</th><th class="col-meq sortable" data-sort="p74-meq">≥${SEUIL_SANS_RISQUE} examen</th>
             <th class="col-mod sortable" data-sort="moy-modr">Moy. modérée</th><th class="col-mod sortable" data-sort="p60-modr">≥${SEUIL_PASSAGE} modérée</th><th class="col-mod sortable" data-sort="p74-modr">≥${SEUIL_SANS_RISQUE} modérée</th>
             <th class="col-c1 sortable" data-sort="moder">Modération moy.</th>
-            <th class="col-c1 sortable" data-sort="poids" title="Poids de l'examen qui, combiné à la note d'école brute, reproduit le résultat final (prévu : ${fmt(POIDS_EXAMEN * 100, 0)} %). Survol d'une case : sa décomposition.">Poids réel examen</th>
+            <th class="col-c1 sortable" data-sort="poids" title="Poids de l'examen qui, combiné à la note d'école brute, reproduit le résultat final (prévu : ${fmt(POIDS_EXAMEN * 100, 0)} %). Survol d'une case : sa décomposition.">Poids réel examen</th>` : "")
+            + `
             <th class="col-somm sortable" data-sort="final">Moy. finale</th><th class="col-somm sortable" data-sort="p60-final">≥${SEUIL_PASSAGE} finale</th><th class="col-somm sortable" data-sort="p74-final">≥${SEUIL_SANS_RISQUE} finale</th>
             </tr></thead><tbody>`;
 
-        const rangs = [...parGroupe.entries()].sort((a, b) =>
-            String(a[0]).localeCompare(String(b[0]), "fr", { numeric: true }));
-
-        for (const [groupe, cellules] of rangs) {
-            /* Extraire l'école et le numéro de groupe du composite key "ECO|NUM" */
-            let libelleGroupe = groupe;
-            let libelleEcole = "—";
-            if (groupe.includes("|")) {
-                const [eco, num] = groupe.split("|");
-                const ecoNom = nomEcole(eco);
-                libelleEcole = ecoNom;
-                libelleGroupe = num;
-            }
-
+        /* Une ligne du tableau : ses trois libellés, puis les mesures de ses
+           cellules. Chaque mesure garde son propre effectif (voir celMesure) :
+           la colonne « Effectif » reste celle du résultat final, mais ne sert
+           PLUS de dénominateur aux autres colonnes. */
+        const ligne = (cellules, libs, classe) => {
             const fin = fusionner(cellules, "FINAL");
-            const brut = fusionner(cellules, "BRUT");
-            const meqS = fusionner(cellules, "MEQ");
-            const modr = fusionner(cellules, "MODR");
             const mod = fusionner(cellules, "MODERATION");
+            return `<tr${classe ? ` class="${classe}"` : ""}>`
+                + libs.map(l => `<td>${l}</td>`).join("")
+                + celMesure(fin, fin.n || "—")
+                + (avecExamen
+                    ? celsMesureTrio(fusionner(cellules, "BRUT"))
+                      + celsMesureTrio(fusionner(cellules, "MEQ"))
+                      + celsMesureTrio(fusionner(cellules, "MODR"))
+                      + celMesure(mod, fmt(moyenne(mod), 1))
+                      + celPoids(sommesPoids(cellules))
+                    : "")
+                + celsMesureTrio(fin)
+                + `</tr>`;
+        };
+        const listeGroupes = cellules =>
+            [...new Set(cellules.map(c => c[C.GROUPE] || "(sans groupe)"))]
+                .sort((a, b) => String(a).localeCompare(String(b), "fr", { numeric: true }))
+                .map(libGroupe).join(", ");
+        const compte = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+        const rangs = [...parLigne.entries()].map(([cle, cellules]) => {
+            const eco = cle.split("|")[0];
+            const libEcole = eco ? nomEcole(eco) : "—";
+            if (mode === "ecoles") {
+                const nbG = new Set(cellules.map(c => c[C.GROUPE]).filter(Boolean)).size;
+                const nbE = new Set(cellules.map(c => c[C.ENSEIGNANT_ID]).filter(Boolean)).size;
+                return { tri: libEcole, cellules,
+                         libs: [libEcole, nbG ? compte(nbG, "groupe") : "—", nbE ? compte(nbE, "enseignant") : "—"] };
+            }
+            if (mode === "enseignants") {
+                const nom = capitaliserNom(cellules[0][C.ENSEIGNANT]) || "(sans enseignant)";
+                return { tri: `${libEcole}|${nom}`, cellules, libs: [libEcole, listeGroupes(cellules), nom] };
+            }
             const ens = [...new Set(cellules.map(c => c[C.ENSEIGNANT]).filter(Boolean))];
             const nbEns = Math.max(...cellules.map(c => c[C.NB_ENSEIGNANTS] || 0), 0);
             let libelleEns = ens.map(capitaliserNom).join(", ") || "—";
             if (nbEns > 1) libelleEns += ` (${nbEns} enseignants)`;
+            return { tri: cle, cellules, libs: [libEcole, libGroupe(cle.split("|")[1]), libelleEns] };
+        }).sort((a, b) => a.tri.localeCompare(b.tri, "fr", { numeric: true }));
 
-            /* Chaque mesure garde son propre effectif (voir celMesure) : la
-               colonne « Effectif » reste celle du résultat final, mais ne
-               sert PLUS de dénominateur aux autres colonnes. */
-            html += `<tr><td>${esc(libelleEcole)}</td><td>${esc(libelleGroupe)}</td><td>${esc(libelleEns)}</td>`;
-            html += celMesure(fin, fin.n || "—");
-            html += celsMesureTrio(brut);
-            html += celsMesureTrio(meqS);
-            html += celsMesureTrio(modr);
-            html += celMesure(mod, fmt(moyenne(mod), 1));
-            html += celPoids(sommesPoids(cellules));
-            html += celsMesureTrio(fin);
-            html += `</tr>`;
-        }
+        /* Le repère, toujours en PREMIÈRE ligne (figée au tri) et à tous les
+           niveaux de vue : le __NOM_CSS__ entier (demande explicite — plus de
+           « Reste de l'école »). En vue __NOM_CSS__, il est le total du
+           tableau. Les exports réduits gardent les cellules anonymes (reste de
+           l'école, autres écoles) : la somme y reste le __NOM_CSS__ exact. */
+        html += ligne(cellulesCours(code), ["—", "<strong>__NOM_CSS__</strong>", "—"], "ligne-objectif ligne-css");
 
-        /* Lignes de repère : reference(), puis referenceCssl() en export
-           enseignant. `f` rend le repère pour une source de note. */
-        for (const f of [reference, referenceCssl]) {
-            const ref = f(code, "FINAL");
-            if (!ref || !ref.serie.n) continue;
-            const b = f(code, "BRUT").serie, q = f(code, "MEQ").serie;
-            const r = f(code, "MODR").serie, o = f(code, "MODERATION").serie;
-            html += `<tr class="ligne-objectif"><td>—</td><td><strong>${esc(ref.nom)}</strong></td><td>—</td>`;
-            html += celMesure(ref.serie, ref.serie.n);
-            html += celsMesureTrio(b);
-            html += celsMesureTrio(q);
-            html += celsMesureTrio(r);
-            html += celMesure(o, fmt(moyenne(o), 1));
-            html += celPoids(referencePoids(f, code));
-            html += celsMesureTrio(ref.serie);
-            html += `</tr>`;
+        for (const { cellules, libs } of rangs) html += ligne(cellules, libs.map(esc));
+
+        /* Un enseignant précis qui porte plusieurs groupes : leur ensemble,
+           après ses groupes. */
+        if (unEnseignant && rangs.length > 1) {
+            const nom = capitaliserNom(cel[0][C.ENSEIGNANT]) || "—";
+            html += ligne(cel, [esc(rangs[0].libs[0]), "<strong>Ensemble des groupes</strong>", esc(nom)],
+                          "ligne-objectif ligne-ensemble");
         }
         html += `</tbody></table>`;
         out += html;
@@ -1117,7 +1259,9 @@ function rendreGroupes() {
             const sortCol = th.dataset.sort;
             const tbody = table.querySelector("tbody");
             const rows = [...tbody.querySelectorAll("tr:not(.ligne-objectif)")];
-            const refRow = tbody.querySelector("tr.ligne-objectif");
+            /* __NOM_CSS__ figé en tête, Ensemble des groupes figé en bas. */
+            const cssRow = tbody.querySelector("tr.ligne-css");
+            const refRows = [...tbody.querySelectorAll("tr.ligne-objectif:not(.ligne-css)")];
 
             /* Déterminer la direction du tri */
             let dir = "asc";
@@ -1136,42 +1280,31 @@ function rendreGroupes() {
                 }
             });
 
-            /* Fonction de comparaison pour chaque colonne. Les valeurs
-               numériques sont écrites en français (virgule décimale, via
-               fmt()) : parseFloat s'arrête à la virgule sans le remplacement
-               ci-dessous, et tronquerait « 74,3 % » à 74. */
+            /* Fonction de comparaison de la colonne cliquée, repérée par sa
+               position (th.cellIndex) : le tableau réduit d'une compétence
+               sans épreuve n'a pas les mêmes colonnes que le tableau complet.
+               Les valeurs numériques sont écrites en français (virgule
+               décimale, via fmt()) : parseFloat s'arrête à la virgule sans le
+               remplacement ci-dessous, et tronquerait « 74,3 % » à 74. */
             const txt = (row, i) => row.cells[i] ? row.cells[i].textContent : "";
             const num = (row, i) => parseFloat(txt(row, i).replace(",", ".")) || 0;
-            const comparateurs = {
-                ecole: (a, b) => txt(a, 0).localeCompare(txt(b, 0), "fr"),
-                groupe: (a, b) => String(txt(a, 1)).localeCompare(String(txt(b, 1)), "fr", { numeric: true }),
-                enseignant: (a, b) => txt(a, 2).localeCompare(txt(b, 2), "fr"),
-                effectif: (a, b) => (parseInt(txt(a, 3)) || 0) - (parseInt(txt(b, 3)) || 0),
-                "moy-ecole": (a, b) => num(a, 4) - num(b, 4),
-                "p60-ecole": (a, b) => num(a, 5) - num(b, 5),
-                "p74-ecole": (a, b) => num(a, 6) - num(b, 6),
-                "moy-meq": (a, b) => num(a, 7) - num(b, 7),
-                "p60-meq": (a, b) => num(a, 8) - num(b, 8),
-                "p74-meq": (a, b) => num(a, 9) - num(b, 9),
-                "moy-modr": (a, b) => num(a, 10) - num(b, 10),
-                "p60-modr": (a, b) => num(a, 11) - num(b, 11),
-                "p74-modr": (a, b) => num(a, 12) - num(b, 12),
-                moder: (a, b) => num(a, 13) - num(b, 13),
-                poids: (a, b) => num(a, 14) - num(b, 14),
-                final: (a, b) => num(a, 15) - num(b, 15),
-                "p60-final": (a, b) => num(a, 16) - num(b, 16),
-                "p74-final": (a, b) => num(a, 17) - num(b, 17),
+            const i = th.cellIndex;
+            const textes = {
+                ecole: (a, b) => txt(a, i).localeCompare(txt(b, i), "fr"),
+                groupe: (a, b) => String(txt(a, i)).localeCompare(String(txt(b, i)), "fr", { numeric: true }),
+                enseignant: (a, b) => txt(a, i).localeCompare(txt(b, i), "fr"),
+                effectif: (a, b) => (parseInt(txt(a, i)) || 0) - (parseInt(txt(b, i)) || 0),
             };
-
-            const comp = comparateurs[sortCol];
+            const comp = sortCol ? (textes[sortCol] || ((a, b) => num(a, i) - num(b, i))) : null;
             if (comp) {
                 rows.sort(comp);
                 if (dir === "desc") rows.reverse();
 
                 /* Réinsérer les lignes triées */
                 rows.forEach(row => tbody.appendChild(row));
-                /* Remettre la ligne de référence à la fin */
-                if (refRow) tbody.appendChild(refRow);
+                /* Remettre les lignes de référence à leur place */
+                refRows.forEach(row => tbody.appendChild(row));
+                if (cssRow) tbody.prepend(cssRow);
             }
         });
     });
@@ -1519,7 +1652,7 @@ nuageModeration.compteur = 0;
 /* --- Poids réel de l'examen, élève par élève ---------------------------
 
    Deux histogrammes, depuis les séries POIDS_ELEVE (poids de chaque élève,
-   en % entier, plafonné à 100 %) et ECART_FINAL (|final − brute|, en points).
+   en % entier, plafonné à 100 %) et ECART_FINAL (final − brute, signé, en points).
    Ce sont des séries comme les autres : elles s'additionnent entre cellules,
    donc la section vaut pour toutes les vues, __NOM_CSS__ compris. */
 
@@ -1591,12 +1724,20 @@ const CLASSES_POIDS = [
     { lib: "100", info: "100 % (résultat final égal à l'examen ou au-delà)", test: v => v >= 100, accent: true },
 ];
 
+/* Écart signé, classes de 2 points de −20 à +20 ; libellé une classe sur
+   deux (multiples de 4, sans −20 collé à « <−20 ») pour rester lisible. */
+const signe = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v);
 const CLASSES_ECART = [
-    ...Array.from({ length: 10 }, (_, k) => ({
-        lib: String(k * 2), info: `De ${k * 2} à moins de ${k * 2 + 2} points`,
-        test: v => v >= k * 2 && v < k * 2 + 2,
-    })),
-    { lib: "≥20", info: "20 points ou plus", test: v => v >= 20 },
+    { lib: "<−20", info: "Moins de −20 points", test: v => v < -20 },
+    ...Array.from({ length: 20 }, (_, i) => {
+        const a = (i - 10) * 2;
+        return {
+            lib: a % 4 === 0 && a > -20 ? signe(a) : "",
+            info: `De ${signe(a)} à moins de ${signe(a + 2)} points`,
+            test: v => v >= a && v < a + 2,
+        };
+    }),
+    { lib: "≥+20", info: "+20 points ou plus", test: v => v >= 20 },
 ];
 
 function rendrePoidsEleves() {
@@ -1634,13 +1775,17 @@ function rendrePoidsEleves() {
         html += `</div>`;
 
         const barresE = compterClasses(ecart, CLASSES_ECART);
-        const plus10 = [...ecart.hist].reduce((t, [v, c]) => t + (v > 10 ? c : 0), 0);
+        const compter = f => [...ecart.hist].reduce((t, [v, c]) => t + (f(v) ? c : 0), 0);
+        const pctE = k => fmt(k / ecart.n * 100, 1);
+        const pts = v => (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), 1);
         html += `<div style="flex:1 1 400px;max-width:460px"><h3 style="margin:0 0 .3rem;font-size:.95rem;color:#2d3748">Écart entre résultat final et note d'école brute</h3>`;
         html += histogrammeSvg(barresE, ecart.n, {
-            axeX: "|Résultat final − note d'école brute| (points, classes de 2)", aria: "Distribution de l'écart absolu entre résultat final et note d'école",
+            axeX: "Résultat final − note d'école brute (points, classes de 2)", aria: "Distribution de l'écart entre résultat final et note d'école",
+            repere: 11, libRepere: "0",
         });
-        notes += noteCompetence(comps, nomComp, `<em>Écart entre résultat final et note d'école brute</em>&nbsp;: ${ecart.n} élève${ecart.n > 1 ? "s" : ""}. Écart moyen ${fmt(moyenne(ecart), 1)} points, médian ${fmt(medianeSerie(ecart), 1)} points.`
-            + ` ${fmt(plus10 / ecart.n * 100, 1)} % des élèves ont un résultat final à plus de 10 points de leur note d'école.`);
+        notes += noteCompetence(comps, nomComp, `<em>Écart entre résultat final et note d'école brute</em>&nbsp;: ${ecart.n} élève${ecart.n > 1 ? "s" : ""}. Écart moyen ${pts(moyenne(ecart))} points, médian ${pts(medianeSerie(ecart))} points.`
+            + ` ${pctE(compter(v => v > 0))} % des élèves ont un résultat final supérieur à leur note d'école, ${pctE(compter(v => v < 0))} % inférieur.`
+            + ` ${pctE(compter(v => v > 10))} % sont à plus de 10 points au-dessus, ${pctE(compter(v => v < -10))} % à plus de 10 points en dessous.`);
         html += `</div></div>`;
         out += html;
     });
@@ -1724,11 +1869,12 @@ function infoType(code) {
                  : { rang: i, nom: TYPES_QUESTION[i].nom };
 }
 
-/* Sélection, calquée sur selection() — mêmes règles, autre tableau. */
-function selectionQuestions(code) {
-    const base = CELLULES_QUESTIONS.filter(
+/* Sélection, calquée sur selection() — mêmes règles, autre tableau.
+   `source` : CELLULES_QUESTIONS, ou CELLULES_CRITERES (même forme). */
+function selectionQuestions(code, source = CELLULES_QUESTIONS) {
+    const base = source.filter(
         c => c[CQ.ANNEE] === state.annee && c[CQ.CD_COURS] === code);
-    if (state.vue === "cssl") return base;
+    if (vueCss()) return base;
     const parEcole = base.filter(c => c[CQ.ECO] === state.ecole);
     if (state.vue === "enseignant" && state.enseignant) {
         return parEcole.filter(c => c[CQ.ENSEIGNANT_ID] === state.enseignant);
@@ -1739,25 +1885,12 @@ function selectionQuestions(code) {
     return parEcole;
 }
 
-/* Repère de comparaison, même logique que reference() : le reste de l'école
-   dès qu'un groupe ou un enseignant précis est choisi (soustraction exacte,
-   les effectifs et les sommes étant additifs), le __NOM_CSS__ sinon. */
-function referenceQuestions(code) {
-    if (EXPORT_ENS) return null;   /* voir reference() */
-    const cible = (state.vue === "enseignant" && state.enseignant)
-               || (state.vue === "groupe" && state.groupe);
-    if (cible) {
-        const ecole = CELLULES_QUESTIONS.filter(
-            c => c[CQ.ANNEE] === state.annee && c[CQ.CD_COURS] === code
-              && c[CQ.ECO] === state.ecole);
-        const lui = new Set(selectionQuestions(code));
-        return { cellules: ecole.filter(c => !lui.has(c)), nom: "Reste de l'école" };
-    }
-    /* Vue __NOM_CSS__ : la ligne __NOM_CSS__ reste en tête, comme aux autres
-       niveaux — la carte aligne des enseignants de toutes les écoles, et
-       c'est à elle que le test de permutation compare chacun. */
+/* Repère de comparaison, même règle que rendreGroupes() : le __NOM_CSS__ à tous
+   les niveaux de vue — c'est aussi à lui que le test de permutation compare
+   chaque enseignant. La ligne reste en tête de la carte. */
+function referenceQuestions(code, source = CELLULES_QUESTIONS) {
     return {
-        cellules: CELLULES_QUESTIONS.filter(
+        cellules: source.filter(
             c => c[CQ.ANNEE] === state.annee && c[CQ.CD_COURS] === code),
         nom: "__NOM_CSS__",
     };
@@ -1814,21 +1947,41 @@ function teinteReussite(p) {
     return teinte.join(",");
 }
 
-function tableauQuestions(cellules, refs) {
-    /* Colonnes : les questions présentes, dans l'ordre numérique. */
-    const numeros = [...new Set(cellules.map(c => c[CQ.NO_QUEST]))].sort((a, b) => a - b);
-
-    /* Lignes : les enseignants, clé composite école|enseignant comme ailleurs
-       — deux écoles peuvent réutiliser le même code ENSEIGNANT_ID. Un
-       enseignant qui porte plusieurs groupes n'a ainsi qu'une seule ligne,
-       combinant ses groupes plutôt que de les répéter un par un. */
+/* Lignes des tableaux par question et par critère : les enseignants, clé
+   composite école|enseignant comme ailleurs — deux écoles peuvent réutiliser
+   le même code ENSEIGNANT_ID. Un enseignant qui porte plusieurs groupes n'a
+   ainsi qu'une seule ligne, combinant ses groupes plutôt que de les répéter
+   un par un. [{libelle, groupes, lot, unite}], triées par libellé. */
+function rangsEnseignants(cellules) {
     const parEnseignant = new Map();
+    const fusion = ecoleFusionnee();
     for (const c of cellules) {
-        const g = c[CQ.ECO] ? `${c[CQ.ECO]}|${c[CQ.ENSEIGNANT_ID] || "(sans enseignant)"}`
+        const g = fusion ? `${c[CQ.ECO]}|` : c[CQ.ECO] ? `${c[CQ.ECO]}|${c[CQ.ENSEIGNANT_ID] || "(sans enseignant)"}`
                             : (c[CQ.ENSEIGNANT_ID] || "(sans enseignant)");
         if (!parEnseignant.has(g)) parEnseignant.set(g, []);
         parEnseignant.get(g).push(c);
     }
+    return [...parEnseignant.entries()].map(([g, lot]) => {
+        const eco = g.includes("|") ? g.split("|")[0] : null;
+        const nomEns = capitaliserNom(lot[0][CQ.ENSEIGNANT]) || "(sans enseignant)";
+        /* Export école : une seule ligne, l'école fusionnée sans enseignant
+           ni groupe (export_meq.py). */
+        const libelle = fusion ? nomEcole(eco)
+                      : eco ? `${nomEcole(eco)} – ${nomEns}` : nomEns;
+        const groupes = fusion ? "—"
+            : [...new Set(lot.map(c => c[CQ.GROUPE] || "(sans groupe)"))]
+            .sort((a, b) => String(a).localeCompare(String(b), "fr", { numeric: true }))
+            .map(libGroupe).join(", ");
+        /* Unité du test de permutation : la ligne elle-même, (école,
+           enseignant) — la clé sous laquelle detail_meq l'a testée. */
+        const unite = fusion ? null : { eco: lot[0][CQ.ECO], ens: lot[0][CQ.ENSEIGNANT_ID] || "" };
+        return { libelle, groupes, lot, unite };
+    }).sort((a, b) => a.libelle.localeCompare(b.libelle, "fr"));
+}
+
+function tableauQuestions(cellules, refs) {
+    /* Colonnes : les questions présentes, dans l'ordre numérique. */
+    const numeros = [...new Set(cellules.map(c => c[CQ.NO_QUEST]))].sort((a, b) => a - b);
 
     /* Test de permutation de CETTE case, ou null s'il n'y en a pas.
 
@@ -1886,12 +2039,24 @@ function tableauQuestions(cellules, refs) {
         const cls = "q-cell" + (mince && t.n < N_MIN ? " q-mince" : "")
                   + (signif ? " q-signif" : "");
         const texte = `${pct(t.pct)} — ${detail} — ${t.n} réponse(s)${infoPerm}`;
-        const infobulle = hist && lot.some(c => c[CQ.DISTRIB])
+        /* Case d'UNE question avec distribution : histogramme. Colonne
+           « Ensemble » (ou question sans distribution) : même infobulle, en
+           texte seul — un title natif y tarderait d'une seconde et ne
+           ressemblerait pas aux cases voisines. */
+        const avecHist = hist && !hist.ensemble && lot.some(c => c[CQ.DISTRIB]);
+        const infobulle = avecHist
             ? ` data-qi="${INFOS_QUESTIONS.push({
                   lot, no: lot[0][CQ.NO_QUEST], ...hist,
                   /* Seul texte gardé sous le titre : les chiffres derrière ▲/▼. */
                   infoP: perm ? `p = ${fmtP(perm[CP.P])}`
                               + (perm[CP.Q] == null ? "" : `, q = ${fmtP(perm[CP.Q])}`) : "",
+              }) - 1}"`
+            : hist
+            ? ` data-qi="${INFOS_QUESTIONS.push({
+                  libelle: hist.libelle,
+                  no: hist.ensemble ? null : lot[0][CQ.NO_QUEST],
+                  lot,
+                  texte,
               }) - 1}"`
             : ` title="${texte}"`;
         return `<td class="${cls}"${style}${infobulle}>`
@@ -1901,10 +2066,17 @@ function tableauQuestions(cellules, refs) {
 
     let html = `<table class="data-table"><thead><tr>`
              + `<th class="col-ind q-tete">Enseignant</th><th class="col-ind">Groupe(s)</th>`;
-    for (const no of numeros) html += `<th class="col-ind q-num">Q${esc(no)}</th>`;
+    const code0 = cellules.length ? cellules[0][CQ.CD_COURS] : "";
+    const type0 = cellules.length ? cellules[0][CQ.TYPE_QUEST] : "";
+    const desc = no => descriptionQuestion(code0, state.annee, type0, no);
+    for (const no of numeros) {
+        const d = desc(no);
+        html += d ? `<th class="col-ind q-num q-decrite" lang="fr">Q${esc(no)}<span class="q-sujet">${esc(d)}</span></th>`
+                  : `<th class="col-ind q-num">Q${esc(no)}</th>`;
+    }
     html += `<th class="col-somm q-num">Ensemble</th></tr></thead><tbody>`;
 
-    /* Le repère (__NOM_CSS__ ou reste de l'école) ouvre le tableau : c'est la
+    /* Le repère (__NOM_CSS__) ouvre le tableau : c'est la
        référence à laquelle comparer chaque ligne d'enseignant, elle doit
        donc se lire en premier plutôt qu'après avoir défilé toutes les
        lignes. */
@@ -1915,28 +2087,13 @@ function tableauQuestions(cellules, refs) {
             html += cellule(ref.cellules.filter(c => c[CQ.NO_QUEST] === no), false, null,
                             { libelle: ref.nom, ref: null, nomRef: "" });
         }
-        html += cellule(ref.cellules, false, null) + `</tr>`;
+        html += cellule(ref.cellules, false, null, { libelle: ref.nom, ensemble: true }) + `</tr>`;
     }
 
-    const rangs = [...parEnseignant.entries()].map(([g, lot]) => {
-        const eco = g.includes("|") ? g.split("|")[0] : null;
-        const nomEns = capitaliserNom(lot[0][CQ.ENSEIGNANT]) || "(sans enseignant)";
-        /* Export école : une seule ligne, l'école fusionnée sans enseignant
-           ni groupe (export_meq.py). */
-        const libelle = EXPORT_ECOLE ? nomEcole(eco)
-                      : eco ? `${nomEcole(eco)} – ${nomEns}` : nomEns;
-        const groupes = EXPORT_ECOLE ? "—"
-            : [...new Set(lot.map(c => c[CQ.GROUPE] || "(sans groupe)"))]
-            .sort((a, b) => String(a).localeCompare(String(b), "fr", { numeric: true }))
-            .join(", ");
-        /* Unité du test de permutation : la ligne elle-même, (école,
-           enseignant) — la clé sous laquelle detail_meq l'a testée. */
-        const unite = { eco: lot[0][CQ.ECO], ens: lot[0][CQ.ENSEIGNANT_ID] || "" };
-        return { libelle, groupes, lot, unite };
-    }).sort((a, b) => a.libelle.localeCompare(b.libelle, "fr"));
+    const rangs = rangsEnseignants(cellules);
 
     /* Contour de l'histogramme : la ligne de repère AFFICHÉE en tête du
-       tableau (reste de l'école ou __NOM_CSS__), pour que l'infobulle et le
+       tableau (le __NOM_CSS__), pour que l'infobulle et le
        tableau comparent toujours à la même chose. */
     const repere = refs.find(r => r.cellules.length) || null;
 
@@ -1949,7 +2106,7 @@ function tableauQuestions(cellules, refs) {
                 nomRef: repere ? repere.nom : "",
             });
         }
-        html += cellule(lot, true, unite) + `</tr>`;
+        html += cellule(lot, true, unite, { libelle, ensemble: true }) + `</tr>`;
     }
 
     html += `</tbody></table>`;
@@ -1996,13 +2153,7 @@ function rendreQuestions() {
             return;
         }
 
-        /* Export enseignant : le __NOM_CSS__ comme seul repère, comme rendreGroupes(). */
         const refs = [referenceQuestions(code)];
-        if (EXPORT_ENS) refs.push({
-            cellules: CELLULES_QUESTIONS.filter(
-                c => c[CQ.ANNEE] === state.annee && c[CQ.CD_COURS] === code),
-            nom: "__NOM_CSS__",
-        });
 
         /* Une section par type de question — l'ordre et les libellés viennent
            de TYPES_QUESTION, les types inconnus passent en fin de liste. */
@@ -2038,6 +2189,245 @@ function rendreQuestions() {
     box.innerHTML = out;
     ecrireNotes("questions", `<p>Chaque case&nbsp;: score moyen de la question rapporté à son barème, et le nombre de réponses. Une case en italique porte moins de ${N_MIN} réponses. La colonne « Ensemble » agrège toutes les questions du type. Survoler (ou toucher) une case de question affiche la distribution des réponses&nbsp;: lettres choisies pour les choix multiples (bonne réponse en vert), scores pour les autres questions (en tranches de 10&nbsp;% du barème au-delà de ${SEUIL_TRANCHES} points), en % des réponses de la ligne&nbsp;; le contour noir est la ligne de repère du tableau, à la même échelle.</p>`
         + (PERM_PAR_CLE.size ? `<p>▲ / ▼&nbsp;: écart au __NOM_CSS__ qu'un test de permutation ne met pas sur le compte du hasard (seuil ${fmt(SEUIL_SIGNIF * 100, 0)} %, correction FDR)&nbsp;; p et q en infobulle.</p>` : ""));
+}
+
+/* ---------------------------------------------------------------------
+   Analyse par critère de correction
+   ---------------------------------------------------------------------
+   Une colonne par sous-critère, regroupées sous leur critère. Deux sortes
+   de cotes, reconnues aux clés de DISTRIB sur la ligne du __NOM_CSS__ :
+     - lettres (A à F) : la case donne le % d'élèves cotés au seuil choisi
+       ou mieux (sélecteur au-dessus du tableau, C par défaut) ;
+     - nombres (erreurs) : la case donne le nombre moyen d'erreurs, teinté
+       selon l'écart au __NOM_CSS__ (moins d'erreurs = vert).
+   Mêmes lignes que l'analyse par question (rangsEnseignants), même repère.
+   Test de permutation par enseignant (calculs.aggreger_permutations_criteres),
+   lu dans CELLULES_PERM sous le type « CRIT:<seuil> » ou « CRIT:MOY ».
+   --------------------------------------------------------------------- */
+
+const LETTRES_COTES = ["A", "B", "C", "D", "E", "F"];
+const TEINTE_LETTRE = { A: 100, B: 85, C: 60, D: 35, E: 15, F: 0 };
+const TRANCHES_ERREURS = [[0, 0], [1, 2], [3, 5], [6, 10], [11, 15], [16, 20], [21, 30], [31, Infinity]];
+const estLettre = k => /^[A-Z]$/.test(k);
+
+/* Seuil de la case des critères en lettres : % des copies cotées à ce seuil
+   ou mieux (liste #f-seuil-critere, barre grise de la section). */
+let seuilCritere = "C";
+const libelleSeuil = s => s === "A" ? "A" : `${s} ou mieux`;
+const enteteSeuil = s => s === "A" ? "% A" : `% A à ${s}`;
+
+/* {court, long} : le court titre la colonne, le long va au survol. Une
+   ligne de la fiche des descriptions donne les deux. */
+function libelleCritere(code, annee, critere) {
+    const desc = descriptionQuestion(code, annee, "", critere);
+    if (desc) return { court: desc, long: desc };
+    const l = (LIBELLES_CRITERES[code] || {})[String(critere)];
+    if (Array.isArray(l)) return { court: l[0], long: l[1] || l[0] };
+    if (l) return { court: l, long: l };
+    return { court: `Critère ${critere}`, long: `Critère ${critere}` };
+}
+
+/* % des copies cotées au seuil ou mieux. */
+function pctSeuil(t) {
+    if (!t || !t.n) return null;
+    const rang = LETTRES_COTES.indexOf(seuilCritere);
+    const bons = LETTRES_COTES.slice(0, rang + 1).reduce((s, k) => s + (t.compte[k] || 0), 0);
+    return bons / t.n * 100;
+}
+
+/* Comptes additionnés d'un lot de cellules d'UN sous-critère. */
+function compteCritere(lot) {
+    const compte = {};
+    let n = 0, som = 0, nSom = 0;
+    for (const c of lot) {
+        for (const [k, v] of Object.entries(c[CQ.DISTRIB] || {})) {
+            compte[k] = (compte[k] || 0) + v;
+            n += v;
+        }
+        if (c[CQ.SOM] != null) { som += c[CQ.SOM]; nSom += c[CQ.N] || 0; }
+    }
+    const cles = Object.keys(compte);
+    return {
+        compte, n,
+        lettres: cles.length > 0 && cles.every(estLettre),
+        moy: nSom ? som / nSom : null,
+    };
+}
+
+let INFOS_CRITERES = [];
+
+/* Test de permutation de la case, ou null — mêmes garde-fous que
+   tableauQuestions/testPerm : ligne d'enseignant, même effectif que le test. */
+function permCritere(lot, col, t, unite) {
+    if (!unite || !PERM_PAR_CLE.size || t.n < N_MIN || !lot.length) return null;
+    const mesure = col.lettres ? seuilCritere : "MOY";
+    const p = PERM_PAR_CLE.get([unite.eco, unite.ens, state.annee, lot[0][CQ.CD_COURS],
+                                `CRIT:${mesure}`, col.no].join("|"));
+    return (p && p[CP.N] === t.n) ? p : null;
+}
+
+function caseCritere(lot, col, ref, libelle, mince, unite = null) {
+    const t = compteCritere(lot);
+    if (!t.n) return `<td class="q-cell">—</td>`;
+    let valeur, teinte = null, texte;
+    if (col.lettres) {
+        const p = pctSeuil(t), pRef = pctSeuil(ref);
+        valeur = fmt(p, 0);
+        teinte = p;
+        texte = `${pct(p)} des copies cotées ${libelleSeuil(seuilCritere)} — ${t.n} copie(s)`
+              + (pRef != null ? ` — ${esc(col.nomRef)} : ${pct(pRef)}` : "");
+    } else {
+        valeur = fmt(t.moy, 1);
+        /* Au niveau du __NOM_CSS__ : jaune (60) ; 40 % d'erreurs de moins :
+           vert franc ; 60 % de plus : rouge. La ligne de repère reste sans teinte. */
+        if (ref && ref.moy) teinte = 60 + 100 * (ref.moy - t.moy) / ref.moy;
+        texte = `${fmt(t.moy, 1)} erreur(s) par copie en moyenne — ${t.n} copie(s)`
+              + (ref && ref.moy != null ? ` — ${esc(col.nomRef)} : ${fmt(ref.moy, 1)}` : "");
+    }
+    /* q-valeur (FDR, par enseignant et par seuil) : la famille est la ligne
+       telle qu'affichée. ▲/▼ suit le sens du nombre de la case — pour les
+       erreurs, ▲ = plus d'erreurs que le repère. */
+    const perm = permCritere(lot, col, t, unite);
+    const signif = perm != null && perm[CP.Q] != null && perm[CP.Q] < SEUIL_SIGNIF;
+    if (perm) {
+        const fmtP = v => v < 0.001 ? "&lt; 0,001" : fmt(v, 3);
+        const ecart = Math.abs(perm[CP.ECART]);
+        const sens = col.lettres
+            ? `${perm[CP.ECART] >= 0 ? "au-dessus" : "en dessous"} du __NOM_CSS__ de ${fmt(ecart, 1)} point(s)`
+            : `${fmt(ecart, 1)} erreur(s) ${perm[CP.ECART] >= 0 ? "de plus" : "de moins"} que le __NOM_CSS__`;
+        texte += ` — ${signif ? sens : "écart au __NOM_CSS__ non significatif"}`
+               + ` (p = ${fmtP(perm[CP.P])}, q = ${fmtP(perm[CP.Q])})`;
+    }
+    const marque = signif ? `<span class="q-sig">${perm[CP.ECART] >= 0 ? "▲" : "▼"}</span>` : "";
+    const i = INFOS_CRITERES.push({ libelle, col, compte: t.compte, n: t.n,
+                                    ref: ref ? ref.compte : null, nRef: ref ? ref.n : 0, texte }) - 1;
+    const fond = teinte == null ? "" : ` style="background:rgba(${teinteReussite(teinte)},.42)"`;
+    return `<td class="q-cell${mince && t.n < N_MIN ? " q-mince" : ""}${signif ? " q-signif" : ""}"${fond} data-ci="${i}">`
+         + `<span class="q-pct">${valeur}${marque}</span><span class="q-n">n=${t.n}</span></td>`;
+}
+
+function tableauCriteres(cellules, ref) {
+    const code = cellules[0][CQ.CD_COURS];
+    const colonnes = new Map();
+    for (const c of [...ref.cellules, ...cellules]) {
+        const no = c[CQ.NO_QUEST];
+        if (!colonnes.has(no)) colonnes.set(no, { no, critere: c[CQ.TYPE_QUEST] });
+    }
+    const cols = [...colonnes.values()].sort((a, b) => a.no - b.no);
+    for (const col of cols) {
+        const deRef = ref.cellules.filter(c => c[CQ.NO_QUEST] === col.no);
+        col.ref = deRef.length ? compteCritere(deRef) : null;
+        col.lettres = (col.ref || compteCritere(cellules.filter(c => c[CQ.NO_QUEST] === col.no))).lettres;
+        const lib = libelleCritere(code, state.annee, col.no);
+        col.nom = lib.court;
+        col.nomLong = lib.long;
+        col.nomRef = ref.nom;
+    }
+
+    /* En-tête sur deux rangées : le critère, puis ses sous-critères. */
+    let h1 = `<tr><th class="col-ind q-tete" rowspan="2">Enseignant</th><th class="col-ind" rowspan="2">Groupe(s)</th>`;
+    let h2 = `<tr>`;
+    for (let i = 0; i < cols.length;) {
+        let j = i;
+        while (j < cols.length && cols[j].critere === cols[i].critere) j++;
+        const crit = libelleCritere(code, state.annee, cols[i].critere);
+        h1 += `<th class="col-somm q-num" colspan="${j - i}" title="${esc(crit.long)}">${esc(crit.court)}</th>`;
+        for (const col of cols.slice(i, j)) {
+            h2 += `<th class="col-ind q-num crit-tete" title="${esc(col.nomLong)}">${esc(col.nom)}<br><small>${col.lettres ? enteteSeuil(seuilCritere) : "erreurs / copie"}</small></th>`;
+        }
+        i = j;
+    }
+    let html = `<table class="data-table"><thead>${h1}</tr>${h2}</tr></thead><tbody>`;
+
+    if (ref.cellules.length) {
+        html += `<tr class="ligne-objectif"><td class="q-tete"><strong>${esc(ref.nom)}</strong></td><td>—</td>`;
+        for (const col of cols) {
+            html += caseCritere(ref.cellules.filter(c => c[CQ.NO_QUEST] === col.no), col, null, ref.nom, false);
+        }
+        html += `</tr>`;
+    }
+    for (const { libelle, groupes, lot, unite } of rangsEnseignants(cellules)) {
+        html += `<tr><td class="q-tete">${esc(libelle)}</td><td>${esc(groupes)}</td>`;
+        for (const col of cols) {
+            html += caseCritere(lot.filter(c => c[CQ.NO_QUEST] === col.no), col, col.ref, libelle, true, unite);
+        }
+        html += `</tr>`;
+    }
+    return html + `</tbody></table>`;
+}
+
+/* La matière courante a-t-elle des cotes par critère (toutes années) ? */
+const criteresDisponibles = () => {
+    const codes = new Set(matiereCourante().exam);
+    return CELLULES_CRITERES.some(c => codes.has(c[CQ.CD_COURS]));
+};
+
+function rendreCriteres() {
+    const box = $("#criteres-box");
+    INFOS_CRITERES = [];
+    ecrireNotes("criteres", "");
+    if (!criteresDisponibles()) { box.innerHTML = ""; return; }
+
+    const m = matiereCourante();
+    const codesM = new Set(m.exam);
+    const permsCriteres = CELLULES_PERM.some(p => String(p[CP.TYPE_QUEST]).startsWith("CRIT:")
+                                                && codesM.has(p[CP.CD_COURS]));
+    let out = "";
+    competencesExamen(m).forEach(([code, nomComp], i) => {
+        const toutes = CELLULES_CRITERES.filter(c => c[CQ.CD_COURS] === code);
+        if (!toutes.length) return;
+        if (m.exam.length > 1) out += sousTitreCompetence(nomComp, i === 0);
+        const cel = selectionQuestions(code, CELLULES_CRITERES);
+        if (!cel.length) {
+            const dispo = [...new Set(toutes.map(c => c[CQ.ANNEE]))].sort();
+            out += dispo.includes(state.annee)
+                ? `<p class="section-vide">Aucune cote par critère pour cette sélection.</p>`
+                : `<p class="section-vide">Aucune cote par critère pour ${esc(state.annee)}–${esc(state.annee + 1)}. Années disponibles pour cette matière&nbsp;: ${dispo.map(a => `${a}–${a + 1}`).join(", ")}.</p>`;
+            return;
+        }
+        out += tableauCriteres(cel, referenceQuestions(code, CELLULES_CRITERES));
+    });
+
+    out += `<div class="legende">
+        <span><i style="background:rgb(${teinteReussite(30)})"></i> faible / plus d'erreurs que le __NOM_CSS__</span>
+        <span><i style="background:rgb(${teinteReussite(SEUIL_PASSAGE)})"></i> ${SEUIL_PASSAGE} % / comme le __NOM_CSS__</span>
+        <span><i style="background:rgb(${teinteReussite(100)})"></i> fort / moins d'erreurs</span>
+        ${permsCriteres ? `<span><i style="box-shadow:inset 0 0 0 2px #2d3748;background:#fff"></i> ▲ / ▼ écart significatif au __NOM_CSS__</span>` : ""}
+    </div>`;
+    box.innerHTML = out;
+    ecrireNotes("criteres", `<p>Une copie par élève et par sous-critère. Une case en italique porte moins de ${N_MIN} copies. Survoler (ou toucher) une case affiche la répartition des cotes — lettres, ou nombre d'erreurs en tranches —, en % des copies de la ligne&nbsp;; le contour noir est la ligne du __NOM_CSS__, à la même échelle.</p>`
+        + (permsCriteres ? `<p>▲ / ▼&nbsp;: écart au __NOM_CSS__ qu'un test de permutation par enseignant ne met pas sur le compte du hasard (seuil ${fmt(SEUIL_SIGNIF * 100, 0)} %, correction FDR sur les cases de la ligne au seuil affiché)&nbsp;; la flèche suit le sens du nombre — pour les erreurs, ▲ signifie plus d'erreurs. p et q en infobulle.</p>` : ""));
+}
+
+function barresCritere(info) {
+    const compteRef = info.ref || {};
+    let barres;
+    if (info.col.lettres) {
+        barres = LETTRES_COTES
+            .filter(k => (info.compte[k] || 0) + (compteRef[k] || 0) > 0)
+            .map(k => ({ libelle: k, couleur: `rgb(${teinteReussite(TEINTE_LETTRE[k])})`,
+                         n: info.compte[k] || 0, nRef: compteRef[k] || 0 }));
+    } else {
+        const somme = (compte, lo, hi) => Object.entries(compte)
+            .filter(([k]) => Number(k) >= lo && Number(k) <= hi).reduce((s, [, v]) => s + v, 0);
+        barres = TRANCHES_ERREURS.map(([lo, hi], i) => ({
+            libelle: lo === hi ? String(lo) : hi === Infinity ? `${lo}+` : `${lo}–${hi}`,
+            couleur: `rgb(${teinteReussite(100 - i * 14)})`,
+            n: somme(info.compte, lo, hi), nRef: somme(compteRef, lo, hi),
+        }));
+    }
+    return barres.map(b => ({
+        ...b,
+        pct: info.n ? b.n / info.n * 100 : 0,
+        pctRef: info.ref && info.nRef ? b.nRef / info.nRef * 100 : null,
+    }));
+}
+
+function contenuInfobulleCritere(info) {
+    return `<span class="tip-nom">${esc(info.libelle)} — ${esc(info.col.nomLong)}</span>`
+         + `<span>${info.texte}</span>`
+         + svgHistogramme(barresCritere(info))
+         + (info.col.lettres ? "" : `<span class="tip-pass">Nombre d'erreurs par copie</span>`);
 }
 
 /* --- Infobulle du nuage par élève ------------------------------------
@@ -2078,7 +2468,8 @@ function initInfobulle() {
             const ecoNom = nomEcole(eco);
             /* Export école : pas de détail par groupe (groupes déjà vidés
                par export_meq.py). */
-            libelleGroupe = EXPORT_ECOLE ? ecoNom : `${ecoNom} – Groupe ${num}`;
+            libelleGroupe = EXPORT_ECOLE && !EXPORT_ECOLE_DETAIL ? ecoNom
+                : `${ecoNom} – ${LIBELLES_GROUPES[num] || "Groupe " + num}`;
         }
 
         tip.innerHTML = `<span class="tip-nom">${esc(pt.dataset.nom)}</span>`
@@ -2244,7 +2635,19 @@ function svgHistogramme(barres) {
     return s + `<line x1="${g}" x2="${L - d}" y1="${y(0)}" y2="${y(0)}" stroke="#a0aec0"/></svg>`;
 }
 
+function descriptionInfobulle(info) {
+    const c = info.lot && info.lot[0];
+    if (info.no == null || !c) return "";
+    const d = descriptionQuestion(c[CQ.CD_COURS], c[CQ.ANNEE], c[CQ.TYPE_QUEST], info.no);
+    return d ? `<span class="tip-desc">${esc(d)}</span>` : "";
+}
+
 function contenuInfobulleQuestion(info) {
+    if (info.texte) {
+        return `<span class="tip-nom">${esc(info.libelle)} — ${info.no == null ? "Ensemble" : "Q" + esc(info.no)}</span>`
+             + descriptionInfobulle(info)
+             + `<span>${info.texte}</span>`;
+    }
     const lignes = distributionsQuestion(info.lot);
     const refs = info.ref ? distributionsQuestion(info.ref) : new Map();
     /* Le titre seul, puis l'histogramme : le texte de la case (%, n, p) se
@@ -2253,6 +2656,7 @@ function contenuInfobulleQuestion(info) {
        distinguer. */
     const plusieurs = lignes.size > 1;
     let html = `<span class="tip-nom">${esc(info.libelle)} — Q${esc(info.no)}</span>`
+             + descriptionInfobulle(info)
              + (info.infoP ? `<span class="tip-ecart">${info.infoP}</span>` : "");
     for (const [p, e] of [...lignes.entries()].sort()) {
         if (plusieurs && libellePassation(p)) {
@@ -2270,7 +2674,8 @@ function initInfobulleQuestions() {
     const tip = document.createElement("div");
     tip.className = "meq-tip tip-hist";
     document.body.appendChild(tip);
-    const box = $("#questions-box");
+    /* Carte par question (data-qi) et analyse par critère (data-ci). */
+    const boites = [$("#questions-box"), $("#criteres-box")];
 
     const placer = e => {
         const marge = 14, r = tip.getBoundingClientRect();
@@ -2280,32 +2685,35 @@ function initInfobulleQuestions() {
         tip.style.left = Math.max(4, x) + "px";
         tip.style.top = Math.max(4, y) + "px";
     };
-    const caseSous = e => e.target.closest && e.target.closest("td[data-qi]");
+    const caseSous = e => e.target.closest && e.target.closest("td[data-qi], td[data-ci]");
     const montrer = (td, e) => {
-        const info = INFOS_QUESTIONS[Number(td.dataset.qi)];
+        const critere = td.dataset.ci != null;
+        const info = critere ? INFOS_CRITERES[Number(td.dataset.ci)] : INFOS_QUESTIONS[Number(td.dataset.qi)];
         if (!info) return;
-        tip.innerHTML = contenuInfobulleQuestion(info);
+        tip.innerHTML = critere ? contenuInfobulleCritere(info) : contenuInfobulleQuestion(info);
         tip.style.display = "block";
         placer(e);
     };
     const cacher = () => { tip.style.display = "none"; };
 
-    box.addEventListener("pointerover", e => {
-        if (e.pointerType === "touch") return;
-        const td = caseSous(e);
-        if (td && !(e.relatedTarget && td.contains(e.relatedTarget))) montrer(td, e);
-    });
-    box.addEventListener("pointermove", e => {
-        if (e.pointerType !== "touch" && tip.style.display === "block") placer(e);
-    });
-    box.addEventListener("pointerout", e => {
-        if (e.pointerType === "touch") return;
-        const td = caseSous(e);
-        if (td && !(e.relatedTarget && td.contains(e.relatedTarget))) cacher();
-    });
+    for (const box of boites) {
+        box.addEventListener("pointerover", e => {
+            if (e.pointerType === "touch") return;
+            const td = caseSous(e);
+            if (td && !(e.relatedTarget && td.contains(e.relatedTarget))) montrer(td, e);
+        });
+        box.addEventListener("pointermove", e => {
+            if (e.pointerType !== "touch" && tip.style.display === "block") placer(e);
+        });
+        box.addEventListener("pointerout", e => {
+            if (e.pointerType === "touch") return;
+            const td = caseSous(e);
+            if (td && !(e.relatedTarget && td.contains(e.relatedTarget))) cacher();
+        });
+    }
     document.addEventListener("pointerup", e => {
         if (e.pointerType !== "touch") return;
-        const td = box.contains(e.target) ? caseSous(e) : null;
+        const td = boites.some(b => b.contains(e.target)) ? caseSous(e) : null;
         if (td) montrer(td, e); else cacher();
     });
     document.addEventListener("scroll", cacher, true);
@@ -2320,7 +2728,7 @@ function initInfobulleQuestions() {
    reste réservé aux cas où la section s'applique mais la sélection est
    pauvre. */
 const APPLICABLE = {
-    "sec-groupes": () => !EXPORT_ECOLE,
+    "sec-groupes": st => !EXPORT_ECOLE || (EXPORT_ECOLE_DETAIL && st.vue !== "ecole"),
     /* Export : un seul groupe sélectionné (vue « Par groupe ») — la moyenne
        des transformations de plusieurs groupes ne correspond à la
        modération réellement appliquée à aucun d'eux. Jamais en export école. */
@@ -2329,11 +2737,13 @@ const APPLICABLE = {
        nominatives de modération sont retirées) : hors vue « Par groupe »,
        elle montre la consigne pour obtenir le nuage plutôt que de disparaître. */
     "sec-moder": () => !EXPORT_ECOLE,
+    /* Seulement pour une matière dont l'épreuve a des cotes par critère. */
+    "sec-criteres": () => criteresDisponibles(),
 };
 
 function rendre() {
     majVisibiliteControles();
-    if (state.vue !== "cssl") majEnseignants();
+    if (!vueCss()) majEnseignants();
     if (state.vue === "groupe") majGroupes();
 
     for (const [id, test] of Object.entries(APPLICABLE)) {
@@ -2348,6 +2758,7 @@ function rendre() {
     /* Appelée ICI et non seulement dans init() : son contenu dépend de la
        matière, de l'année et de la sélection, exactement comme les autres. */
     rendreQuestions();
+    rendreCriteres();
     if (EXPORT) masquerVides();
 }
 
@@ -2361,6 +2772,7 @@ const BOITES = {
     "sec-stats": "#stats-box", "sec-groupes": "#groupes-box",
     "sec-nuage": "#nuage-box",
     "sec-moder": "#moder-box", "sec-poids-eleves": "#poids-eleves-box", "sec-questions": "#questions-box", "sec-transfo": "#transfo-box",
+    "sec-criteres": "#criteres-box",
 };
 function masquerVides() {
     for (const [id, boite] of Object.entries(BOITES)) {
@@ -2377,7 +2789,8 @@ function masquerVides() {
 /* Export : école (et enseignant) figés, vues restreintes. Export enseignant :
    « Par enseignant » et « Par groupe » (ses groupes, voir majGroupes()), sans
    bascule groupe 85 — ce groupe n'a pas d'enseignant. Export école : vue
-   « Une école » seule, menu masqué. */
+   « Résultats combinés », plus « Par groupe » et « Par enseignant » s'il est
+   détaillé (EXPORT.detail) ; sinon la vue combinée seule, menu masqué. */
 function initExport() {
     document.documentElement.classList.add("meq-export");
     /* Fichier remis : tout déroulé d'emblée, sauf les notes méthodologiques. */
@@ -2385,26 +2798,23 @@ function initExport() {
     state.ecole = EXPORT.ecole;
     state.vue = EXPORT_ENS ? "enseignant" : "ecole";
     state.enseignant = EXPORT.enseignant || "";
-    const vues = EXPORT_ENS ? ["enseignant", "groupe"] : ["ecole"];
+    const vues = EXPORT_ENS ? ["enseignant", "groupe"]
+               : EXPORT_ECOLE_DETAIL ? ["ecole", "groupe", "enseignant"] : ["ecole"];
     const selVue = $("#f-vue");
     for (const o of [...selVue.options]) if (!vues.includes(o.value)) o.remove();
+    /* Export école : l'école est déjà dans le titre, « Une école » ne dit rien. */
+    if (EXPORT_ECOLE) selVue.querySelector('option[value="ecole"]').textContent = "Résultats combinés";
     selVue.value = state.vue;
     const masquer = sel => { $(sel).closest(".global-filter-item, label").style.display = "none"; };
-    /* Une seule matière et une seule année par fichier : déjà dans le titre. */
-    masquer("#f-matiere");
-    masquer("#f-annee");
-    if (EXPORT_ECOLE) masquer("#f-vue");
+    /* Une seule matière ou une seule année dans le fichier : déjà dans le
+       titre. Plusieurs (rapport filtré de l'exe) : le menu reste. */
+    if (MATIERES.length <= 1) masquer("#f-matiere");
+    if (ANNEES.length <= 1) masquer("#f-annee");
+    if (EXPORT_ECOLE && !EXPORT_ECOLE_DETAIL) masquer("#f-vue");
     /* Bascules sans effet sur ce fichier (aucun élève du groupe 85, aucun
        absent) : export_meq.py le sait, le payload étant déjà réduit. */
     if (EXPORT_ENS || !EXPORT.g85) masquer("#toggle-groupe-85");
     if (!EXPORT.absents) masquer("#toggle-absents");
-    /* Textes qui décrivent le repère « Reste de l'école », absent de l'export
-       enseignant (voir reference()). */
-    if (EXPORT_ENS) {
-        $("#lede-repere").textContent = "La ligne de repère porte l'ensemble du __NOM_CSS__.";
-        $("#note-vue-enseignant").style.display = "none";
-        document.querySelectorAll(".note-reste").forEach(e => { e.style.display = "none"; });
-    }
 }
 
 function init() {
@@ -2423,12 +2833,14 @@ function init() {
     initInfobulle();
     initInfobulleModeration();
     initInfobulleQuestions();
+    $("#f-seuil-critere").addEventListener("change", e => { seuilCritere = e.target.value; rendreCriteres(); });
 
     const chkGroupe85 = document.getElementById("toggle-groupe-85");
     if (chkGroupe85) {
         chkGroupe85.addEventListener("change", () => {
             CELLULES = chkGroupe85.checked ? CELLULES_AVEC_G85 : CELLULES_SANS_G85;
             CELLULES_QUESTIONS = chkGroupe85.checked ? CELLULES_QUESTIONS_AVEC_G85 : CELLULES_QUESTIONS_SANS_G85;
+            CELLULES_CRITERES = chkGroupe85.checked ? CELLULES_CRITERES_AVEC_G85 : CELLULES_CRITERES_SANS_G85;
             rendre();
         });
     }
@@ -2442,6 +2854,22 @@ function init() {
     }
 
     rendre();
+}
+
+/* Rapport filtré : la clé que l'hôte a donnée à build_html(rapport_filtre=),
+   null par défaut (outil public, fichiers exportés). L'hôte (l'exe) pose la
+   boîte de dialogue et génère le fichier ; la page ne dit que ses filtres
+   courants, pour la préremplir. */
+const RAPPORT_FILTRE = __RAPPORT_FILTRE_JSON__;
+if (RAPPORT_FILTRE && !EXPORT) {
+    window.RAPPORT_FILTRE = {
+        cle: RAPPORT_FILTRE,
+        courant: () => ({
+            ecole: vueCss() ? null : state.ecole,
+            matiere: state.matiere,
+            enseignant: state.vue === "enseignant" && state.enseignant ? state.enseignant : null,
+        }),
+    };
 }
 
 /* Les deux variantes sont testées, pas seulement CELLULES (sans groupe 85,

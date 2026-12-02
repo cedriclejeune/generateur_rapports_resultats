@@ -61,6 +61,56 @@ class TestLecture(Base):
     def test_questions_lues(self):
         self.assertGreater(self.analyse.lignes_questions, 0)
 
+    def test_criteres_lus_a_part(self):
+        # Le releve par critere porte aussi NO_QUEST/RESLT_QUEST : il ne doit
+        # pas finir dans les questions.
+        self.assertGreater(self.analyse.lignes_criteres, 0)
+        calculs.CTX.__init__(prefixe_organisme="999")
+        with silence():
+            questions = calculs.charger_lignes_questions(self.analyse.conn, 2000, 2100)
+        self.assertNotIn("132520", {l.cd_cours for l in questions})
+
+    def test_criteres_agreges(self):
+        calculs.CTX.__init__(prefixe_organisme="999")
+        with silence():
+            lignes = calculs.aggreger_criteres(self.analyse.conn)
+        par_sous = {}
+        for l in lignes:
+            self.assertEqual(l["CD_COURS"], "132520")
+            par_sous.setdefault(l["NO_QUEST"], []).append(l)
+        self.assertEqual(sorted(par_sous), [31, 32, 41, 42, 43])
+        effectifs = {s: sum(l["N"] for l in lot) for s, lot in par_sous.items()}
+        self.assertEqual(len(set(effectifs.values())), 1, effectifs)
+        for l in par_sous[31]:
+            self.assertEqual(l["TYPE_QUEST"], "30")
+            self.assertIsNone(l["SOM"])
+            self.assertTrue(set(json.loads(l["DISTRIB"])) <= set("ABCDE"))
+        for l in par_sous[43]:
+            self.assertEqual(l["TYPE_QUEST"], "40")
+            self.assertEqual(sum(json.loads(l["DISTRIB"]).values()), l["N"])
+            self.assertIsNotNone(l["SOM"])
+
+    def test_permutations_criteres(self):
+        calculs.CTX.__init__(prefixe_organisme="999")
+        with silence():
+            cellules = calculs.aggreger_criteres(self.analyse.conn)
+            perms = calculs.aggreger_permutations_criteres(self.analyse.conn, tirages=99)
+        self.assertTrue(perms)
+        # Lettres : un test par seuil ; erreurs : la moyenne seulement.
+        types = {}
+        for p in perms:
+            types.setdefault(p["NO_QUEST"], set()).add(p["TYPE_QUEST"])
+            self.assertTrue(0 < p["P"] <= 1 and p["Q"] >= p["P"] - 1e-9)
+        self.assertEqual(types[31], {"CRIT:A", "CRIT:B", "CRIT:C", "CRIT:D"})
+        self.assertEqual(types[43], {"CRIT:MOY"})
+        # N du test = copies de la ligne (ecole, enseignant) affichee.
+        n_ligne = {}
+        for c in cellules:
+            cle = (c["ECO"], c["ENSEIGNANT_ID"] or "", c["NO_QUEST"])
+            n_ligne[cle] = n_ligne.get(cle, 0) + c["N"]
+        for p in perms:
+            self.assertEqual(p["N"], n_ligne[(p["ECO"], p["ENSEIGNANT_ID"], p["NO_QUEST"])])
+
     def test_reprises_et_autre_organisme_ecartes(self):
         calculs.CTX.__init__(prefixe_organisme="999")
         with silence():
@@ -311,6 +361,25 @@ class TestRapports(Base):
         noms = lambda h: set(re.findall(r"Eleve\d+ Fictif\d+", h))
         self.assertFalse(noms(f["Science - Ana P.html"]) & noms(f["Science - Bo T.html"]))
 
+    def test_criteres_dans_les_rapports(self):
+        from meq.reduction import IQ
+        r = self.produire("criteres", niveaux={"css", "ecole"})
+        f = self.html(r.racine)
+        lire = lambda h: json.loads(re.search(r"const CELLULES_CRITERES_SANS_G85 = (.*?);\n", h).group(1))
+        css = f["Rapport CSS Test.html"]
+        self.assertIn('id="sec-criteres"', css)
+        cel = lire(css)
+        self.assertTrue(cel)
+        self.assertEqual({c[IQ["CD_COURS"]] for c in cel}, {"132520"})
+        self.assertGreater(len({c[IQ["GROUPE"]] for c in cel}), 1)
+        # Rapport d'ecole : ses cotes fusionnees, sans groupe, et les autres
+        # ecoles sous l'ECO anonyme 0.
+        ecole = lire(f["Français - École.html"])
+        self.assertTrue(ecole)
+        self.assertEqual({c[IQ["GROUPE"]] for c in ecole}, {""})
+        self.assertEqual(len({c[IQ["ECO"]] for c in ecole}), 2)
+        self.assertIn(0, {c[IQ["ECO"]] for c in ecole})
+
     def test_gabarit_entierement_rempli(self):
         r = self.produire("gabarit", niveaux={"css"}, groupes_exclus={"43"})
         h = self.html(r.racine)["Rapport CSS Test.html"]
@@ -382,6 +451,55 @@ class ReglagesIntegres(Base):
         self.assertEqual(verifier_fichier('<p>ABCD12345678</p>', set(), set(), set(), set()),
                          ["code permanent"])
         self.assertEqual(verifier_fichier('<p>XABCD12345678Y</p>', set(), set(), set(), set()), [])
+
+
+class TestDescriptions(Base):
+    def test_variantes_de_saisie(self):
+        from meq import descriptions as d
+        self.assertEqual(d.code_cours("065-420"), "065420")
+        self.assertEqual(d.code_cours(65420), "065420")
+        self.assertEqual(d.code_cours("055444"), "055410")   # parent a epreuve unique
+        self.assertIsNone(d.code_cours("134504"))            # deux epreuves : code exact requis
+        self.assertEqual(d.annee_scolaire("2025-2026"), 2025)
+        self.assertEqual(d.annee_scolaire("25-26"), 2025)
+        self.assertEqual(d.annee_scolaire(2026), 2025)
+        self.assertEqual(d.numero("#3"), 3)
+        self.assertEqual(d.numero(" 5"), 3 + 2)
+        self.assertEqual(d.numero("Q12"), 12)
+
+    def test_modele_fourni_lisible(self):
+        from meq import descriptions as d
+        lignes, ignorees = d.lire_modele(RACINE / "modele" / "modele_descriptions_questions.xlsx")
+        self.assertEqual(ignorees, [])
+        self.assertEqual({(l["CD_COURS"], l["ANNEE"]) for l in lignes},
+                         {("055410", 2025), ("065420", 2025)})
+        self.assertEqual(len(lignes), 41)
+
+    def test_fiche_preremplie_puis_rapport(self):
+        from meq import descriptions as d
+        from meq.generation import questions_presentes
+        questions = questions_presentes(self.analyse, "999")
+        self.assertTrue(questions)
+        code, annee, type_q, no = next(q for q in questions if q[0] == "055410")
+        fiche = self.tmp / "fiche.xlsx"
+        d.creer_modele(fiche, questions)
+        wb = openpyxl.load_workbook(fiche)
+        ws = wb["Questions"]
+        for rangee in ws.iter_rows(min_row=2):
+            if (rangee[0].value, rangee[3].value) == (code, no) and rangee[2].value == type_q:
+                rangee[4].value = "Effet de serre"
+        ws.append(["055-410", f"{annee}-{annee + 1}", "", 999, "Question absente"])
+        ws.append(["999999", "2025-2026", "", 1, "Code inconnu"])
+        wb.save(fiche)
+        lues, ignorees = d.lire_modele(fiche)
+        self.assertEqual(len(lues), 2)
+        self.assertEqual(len(ignorees), 1)
+        self.assertIn("999999", ignorees[0])
+        r = self.produire("desc", descriptions=lues)
+        fichiers = {p.name: p.read_text(encoding="utf-8") for p in r.racine.rglob("*.html")}
+        for nom in ("Rapport CSS Test.html", "Science - École.html", "Science - Ana P.html"):
+            self.assertIn("Effet de serre", fichiers[nom], nom)
+        self.assertNotIn("Effet de serre", fichiers.get("Math SN - École.html", ""))
 
 
 if __name__ == "__main__":

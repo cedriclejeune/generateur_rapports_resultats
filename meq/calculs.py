@@ -39,10 +39,12 @@ class Reglages:
     libelle_sans_nom: str = "Élève"         # point du nuage d'un eleve sans nom
     # Sources de donnees remplacables, memes signatures que les fonctions du
     # meme nom ci-dessous : tables_epreuves(conn), table_questions_brute(conn),
+    # tables_criteres_brutes(conn),
     # charger_noms_ecoles / charger_enseignants / charger_enseignants_groupes
     # (conn, annee_debut, annee_fin).
     tables_epreuves: Callable | None = None
     table_questions_brute: Callable | None = None
+    tables_criteres_brutes: Callable | None = None
     charger_noms_ecoles: Callable | None = None
     charger_enseignants: Callable | None = None
     charger_enseignants_groupes: Callable | None = None
@@ -72,6 +74,7 @@ COURS_A_EPREUVE = {
     "085404": "Histoire du Québec et du Canada, 4e secondaire",
     "132506": "Français, langue d'enseignement, 5e secondaire",
     "134504": "Anglais, langue seconde, 5e secondaire",
+    "136506": "Anglais, langue seconde, programme enrichi, 5e secondaire",
     "064426": "Mathématique — Technico-sciences (TS), 4e secondaire",
     "057416": "Applications technologiques et scientifiques, 4e secondaire",
 
@@ -95,6 +98,10 @@ COMPETENCES = {
     "134": {"10": "Communiquer",
             "20": "Comprendre",
             "30": "Écrire"},
+    # Anglais enrichi : competences en 30/40/50 (Code_cours.pdf du MEQ).
+    "136": {"30": "Communiquer",
+            "40": "Comprendre",
+            "50": "Écrire"},
 }
 
 
@@ -114,9 +121,6 @@ PARENT_DE_COMPETENCE = {
     for parent in COURS_A_EPREUVE
     for code in codes_competence(parent)
 }
-
-
-SUFFIXES_COMPETENCE = ("10", "20", "30")
 
 
 def code_retenu(code: str) -> bool:
@@ -168,7 +172,7 @@ def annee_scolaire(annee_civile: int) -> int:
 
 def est_competence(code: str) -> bool:
     """Le code est-il celui d'une competence plutot que d'un cours ?"""
-    return len(code) == 6 and code[-2:] in SUFFIXES_COMPETENCE
+    return code in PARENT_DE_COMPETENCE
 
 
 def nom_competence(code: str) -> str:
@@ -289,6 +293,19 @@ def charger_enseignants_groupes(conn, annee_debut: int, annee_fin: int) -> dict:
     if CTX.charger_enseignants_groupes:
         return CTX.charger_enseignants_groupes(conn, annee_debut, annee_fin)
     return CTX.enseignants_groupes
+
+
+def _inscriptions_ecole(enseignants: dict, cd_permn: str, annee: int, parent: str,
+                        eco: int) -> list[tuple]:
+    """Inscriptions de repli (interv, nom, groupe[, ecole]) d'un eleve, limitees
+    a l'ecole de l'epreuve. Un chargeur qui fournit l'ecole en 4e element
+    (detail_meq du CSSL) evite qu'un eleve inscrit au meme cours dans une
+    autre ecole y prenne son groupe et son enseignant ; sans 4e element
+    (chargeur par defaut, tire du fichier MEQ lui-meme), tout est garde."""
+    infos = (enseignants.get((cd_permn, annee, parent))
+             or enseignants.get((cd_permn, annee, parent[:4] + "00"))
+             or [])
+    return [i for i in infos if len(i) < 4 or i[3] is None or i[3] == eco]
 
 
 def _enseignants_directs(directs: dict, eco: int, annee: int, parent: str,
@@ -505,9 +522,7 @@ def aggreger_detail(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
 
     for l in lignes:
         parent = parents[l.cd_cours]
-        infos_ens = (enseignants.get((l.cd_permn, l.annee, parent))
-                     or enseignants.get((l.cd_permn, l.annee, parent[:4] + "00"))
-                     or [])
+        infos_ens = _inscriptions_ecole(enseignants, l.cd_permn, l.annee, parent, l.eco)
 
         groupe, groupe_src = l.groupe, l.groupe_src
         if not groupe and infos_ens:
@@ -525,7 +540,7 @@ def aggreger_detail(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
         cel["src"] = groupe_src
         cel["parent"] = parent
 
-        for interv, nom, _grp in infos_ens:
+        for interv, nom, *_ in infos_ens:
             if nom:
                 cel["ens"][(interv, nom)] += 1
 
@@ -617,11 +632,11 @@ def aggreger_detail(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
         poids = cel["poids"]
         # Par eleve : son poids reel en % entier, plafonne a 100 % (un final
         # au-dela de l'examen compte comme un examen qui pese tout), et l'ecart
-        # absolu entre resultat final et note d'ecole brute.
+        # signe (final - brute) entre resultat final et note d'ecole brute.
         n_pe, som_pe, somcar_pe, hist_pe = _serie([
             min(100, round((f - b) / (e - b) * 100)) for b, _, e, f in poids
             if abs(e - b) >= SEUIL_ECART_POIDS])
-        n_ef, som_ef, somcar_ef, hist_ef = _serie([round(abs(f - b), 1) for b, _, _, f in poids])
+        n_ef, som_ef, somcar_ef, hist_ef = _serie([round(f - b, 1) for b, _, _, f in poids])
         ligne.update({
             "N_POIDS_ELEVE": n_pe, "SOM_POIDS_ELEVE": som_pe,
             "SOMCAR_POIDS_ELEVE": somcar_pe, "HIST_POIDS_ELEVE": hist_pe,
@@ -943,6 +958,31 @@ class PreparationQuestions(NamedTuple):
     noms_ecoles: dict[tuple, str]
 
 
+def _rattacher(l, parent: str, enseignants: dict) -> tuple[str, str, list]:
+    """(groupe, source du groupe, inscriptions) d'une reponse (question ou
+    critere) : son propre groupe, sinon celui de son inscription au cours ;
+    « (sans groupe) » / "absent" a defaut."""
+    infos_ens = _inscriptions_ecole(enseignants, l.cd_permn, l.annee, parent, l.eco)
+    groupe, groupe_src = l.groupe, l.groupe_src
+    if not groupe and infos_ens:
+        groupe = infos_ens[0][2]
+        groupe_src = "groupe-cours" if groupe else ""
+    if not groupe:
+        return "(sans groupe)", "absent", infos_ens
+    return groupe, groupe_src, infos_ens
+
+
+def _nommer_enseignants(cellules: dict, directs: dict) -> None:
+    """Enseignant majoritaire de chaque cellule (cle : eco, annee, cours,
+    groupe, ...) ; une attribution directe du groupe l'emporte."""
+    for (eco, annee, _cours, groupe, *_), cel in cellules.items():
+        du_groupe = _enseignants_directs(directs, eco, annee, cel["parent"], groupe)
+        if du_groupe:
+            cel["ens"] = {e: 1 for e in du_groupe}
+        ens = sorted(cel["ens"].items(), key=lambda kv: (-kv[1], kv[0][1]))
+        cel["ens_id"], cel["ens_nom"] = (ens[0][0] if ens else ("", ""))
+
+
 def preparer_questions(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
                        annee_fin: int = ANNEE_FIN_DEFAUT,
                        inclure_groupe_85: bool = False) -> PreparationQuestions | None:
@@ -988,18 +1028,9 @@ def preparer_questions(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
 
     for l in lignes:
         parent = parents[l.cd_cours]
-        infos_ens = (enseignants.get((l.cd_permn, l.annee, parent))
-                     or enseignants.get((l.cd_permn, l.annee, parent[:4] + "00"))
-                     or [])
-
-        groupe, groupe_src = l.groupe, l.groupe_src
-        if not groupe and infos_ens:
-            groupe = infos_ens[0][2]
-            groupe_src = "groupe-cours" if groupe else ""
-        if not groupe:
+        groupe, groupe_src, infos_ens = _rattacher(l, parent, enseignants)
+        if groupe_src == "absent":
             sans_groupe_final += 1
-            groupe = "(sans groupe)"
-            groupe_src = "absent"
         if not inclure_groupe_85 and groupe in CTX.groupes_exclus:
             continue
 
@@ -1007,7 +1038,7 @@ def preparer_questions(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
         cel = cellules[cle]
         cel["src"] = groupe_src
         cel["parent"] = parent
-        for interv, nom, _grp in infos_ens:
+        for interv, nom, *_ in infos_ens:
             if nom:
                 cel["ens"][(interv, nom)] += 1
         cel["n"] += 1
@@ -1022,12 +1053,7 @@ def preparer_questions(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
         print(f"  ({sans_groupe_final} ligne(s) sans groupe même après repli, "
               f"regroupées sous « (sans groupe) »)")
 
-    for (eco, annee, _cours, groupe, _t, _q, _p), cel in cellules.items():
-        du_groupe = _enseignants_directs(directs, eco, annee, cel["parent"], groupe)
-        if du_groupe:
-            cel["ens"] = {e: 1 for e in du_groupe}
-        ens = sorted(cel["ens"].items(), key=lambda kv: (-kv[1], kv[0][1]))
-        cel["ens_id"], cel["ens_nom"] = (ens[0][0] if ens else ("", ""))
+    _nommer_enseignants(cellules, directs)
 
     return PreparationQuestions(lignes=retenues, cellules=dict(cellules),
                                 baremes=dict(baremes), noms_ecoles=noms_ecoles)
@@ -1070,6 +1096,232 @@ def aggreger_questions(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
     sortie.sort(key=lambda l: (l["ANNEE"], l["ECO"], l["CD_COURS"],
                                l["TYPE_QUEST"], l["NO_QUEST"], l["GROUPE"], l["PASSATION"]))
     print(f"  {len(sortie):,} cellule(s) (école × année × cours × groupe × question)"
+          .replace(",", " "))
+    return sortie
+
+
+# ---------------------------------------------------------------------------
+# Resultats par critere (francais ecriture)
+#
+# Le releve « par critere » donne une ligne par eleve x sous-critere de la
+# grille de correction : le critere (CD_CRITR_EVALT : 30, 40), le
+# sous-critere (2e colonne CD_CRITR_EVALT*, : 31, 32, 41...) et sa cote
+# (derniere colonne RESLT_CRITR_EVALT* non vide) — une lettre (A a F) ou un
+# nombre (d'erreurs). RESLT_QUEST y est la note de la question, repetee sur
+# chaque ligne : elle n'est pas relue ici.
+#
+# Les cellules ont la forme des cellules par question (CHAMPS_QUESTIONS du
+# rapport) : TYPE_QUEST = critere, NO_QUEST = sous-critere, DISTRIB = comptes
+# de chaque cote, SOM/SOMCAR = somme des cotes numeriques (vides pour les
+# lettres). La reduction des exports les fusionne donc comme des questions.
+# ---------------------------------------------------------------------------
+
+PREFIXE_CRITERE = "CD_CRITR_EVALT"
+PREFIXE_COTE = "RESLT_CRITR_EVALT"
+
+
+def colonnes_criteres(colonnes) -> tuple[str, str, list[str]] | None:
+    """(critere, sous-critere, cotes du dernier au premier) parmi des noms de
+    colonnes dans l'ordre de la table, ou None si ce n'est pas un releve par
+    critere. Un releve sans 2e colonne de critere prend le critere lui-meme."""
+    noms = list(colonnes)
+    crit = [c for c in noms if c.upper().startswith(PREFIXE_CRITERE)]
+    cotes = [c for c in noms if c.upper().startswith(PREFIXE_COTE)]
+    if not crit or not cotes:
+        return None
+    return crit[0], crit[-1], cotes[::-1]
+
+
+def tables_criteres_brutes(conn) -> list[str]:
+    """Tables des resultats par critere, creees par lecture.py."""
+    if CTX.tables_criteres_brutes:
+        return CTX.tables_criteres_brutes(conn)
+    existe = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='MEQ_CRITERES'").fetchone()
+    return ["MEQ_CRITERES"] if existe else []
+
+
+class LigneCritere(NamedTuple):
+    """La cote d'un eleve a un sous-critere."""
+    eco: int
+    annee: int
+    cd_permn: str
+    cd_cours: str
+    groupe: str
+    groupe_src: str
+    critere: str
+    sous_critere: int
+    cote: str | float
+    passation: str
+
+
+def _code_critere(valeur) -> str:
+    texte = str(valeur if valeur is not None else "").strip()
+    try:
+        return str(int(float(texte)))
+    except ValueError:
+        return texte
+
+
+def charger_lignes_criteres(conn, annee_debut: int, annee_fin: int) -> list[LigneCritere]:
+    """Une ligne par (eleve, code de cours, sous-critere), toutes tables confondues."""
+    lignes: list[LigneCritere] = []
+    hors_perimetre = hors_organisme = hors_mois = hors_plage = 0
+    annee_illisible = sans_critere = sans_cote = 0
+
+    for table in tables_criteres_brutes(conn):
+        quoted = '"' + table.replace('"', '""') + '"'
+        noms = [l[1] for l in conn.execute(f"PRAGMA table_info({quoted})")]
+        trouve = colonnes_criteres(noms)
+        if trouve is None:
+            continue
+        col_crit, col_sous, cols_cote = trouve
+        presents = {n.upper() for n in noms}
+        opt = lambda nom, defaut="NULL": f'"{nom}"' if nom.upper() in presents else f"{defaut}"
+        q = lambda nom: '"' + nom.replace('"', '""') + '"'
+        cur = conn.execute(
+            f"SELECT CD_PERMN, CD_COURS, CD_ORGNS, {opt('NO_GROUP_ELEVE')}, "
+            f"{opt('AN_EPREU')}, {opt('SESN_EPREU')}, {opt('DT_OBTEN_RESLT', chr(39) * 2)}, "
+            f"{q(col_crit)}, {q(col_sous)}, " + ", ".join(q(c) for c in cols_cote)
+            + f" FROM {quoted}")
+        for (cd_permn, cd_cours, cd_orgns, no_groupe, an_epreu, sesn_epreu, dt_obten,
+             critere, sous, *cotes) in cur.fetchall():
+            code = _code_cours_question(cd_cours)
+            if not code_retenu(code):
+                hors_perimetre += 1
+                continue
+            eco = eco_de_organisme(cd_orgns)
+            if eco is None:
+                hors_organisme += 1
+                continue
+            parts = _annee_question(an_epreu, sesn_epreu, dt_obten)
+            if parts is None:
+                annee_illisible += 1
+                continue
+            mois, annee_civile, _ = parts
+            if mois not in MOIS_RETENUS:
+                hors_mois += 1
+                continue
+            annee = annee_scolaire(annee_civile)
+            if not annee_debut <= annee <= annee_fin:
+                hors_plage += 1
+                continue
+            critere, sous = _code_critere(critere), _code_critere(sous)
+            if not sous.isdigit():
+                sans_critere += 1
+                continue
+            brute = next((str(c).strip() for c in cotes
+                          if c is not None and str(c).strip() and str(c).strip().lower() != "nan"), "")
+            cote = parse_note(brute)
+            if cote is None:
+                cote = brute.upper()
+            if cote == "":
+                sans_cote += 1
+                continue
+            groupe = _normaliser_groupe(no_groupe)
+            lignes.append(LigneCritere(
+                eco=eco, annee=annee, cd_permn=str(cd_permn or "").strip(), cd_cours=code,
+                groupe=groupe, groupe_src="eleve" if groupe else "",
+                critere=critere or sous, sous_critere=int(sous), cote=cote,
+                passation=f"{annee_civile}-{mois:02d}"))
+        print(f"  Source par critère : {table}")
+
+    if hors_perimetre:
+        print(f"  ({hors_perimetre} ligne(s) hors des cours à épreuve unique, écartées)")
+    if hors_organisme:
+        print(f"  ({hors_organisme} ligne(s) obtenues hors du centre de services, écartées)")
+    if hors_mois:
+        print(f"  ({hors_mois} ligne(s) hors mai-juin — reprises —, écartées)")
+    if hors_plage:
+        print(f"  ({hors_plage} ligne(s) hors de la plage {annee_debut}-{annee_fin}, écartées)")
+    if annee_illisible:
+        print(f"  *** {annee_illisible} ligne(s) sans AN_EPREU/SESN_EPREU ni date lisible, écartées ***")
+    if sans_critere:
+        print(f"  ({sans_critere} ligne(s) sans sous-critère — copie non corrigée —, écartées)")
+    if sans_cote:
+        print(f"  ({sans_cote} ligne(s) sans cote, écartées)")
+    return lignes
+
+
+def _preparer_criteres(conn, annee_debut: int, annee_fin: int, inclure_groupe_85: bool):
+    """(cellules, noms des ecoles, [(ligne, cle de cellule)]) ou None.
+
+    Partage par l'agregation et le test de permutation : les deux voient la
+    meme population et le meme enseignant par cellule."""
+    brutes = charger_lignes_criteres(conn, annee_debut, annee_fin)
+    if not brutes:
+        return None
+
+    uniques: dict[tuple, LigneCritere] = {}
+    for l in brutes:
+        uniques[(l.eco, l.annee, l.cd_permn, l.cd_cours, l.sous_critere)] = l
+    if len(uniques) < len(brutes):
+        print(f"  ({len(brutes) - len(uniques)} doublon(s) élève × sous-critère, dernier retenu)")
+
+    noms_ecoles = charger_noms_ecoles(conn, annee_debut, annee_fin)
+    enseignants = charger_enseignants(conn, annee_debut, annee_fin)
+    directs = charger_enseignants_groupes(conn, annee_debut, annee_fin)
+    parents = resoudre_parents({l.cd_cours for l in uniques.values()})
+
+    retenues: list[tuple] = []
+    cellules: dict[tuple, dict] = defaultdict(lambda: {
+        "n": 0, "som": None, "somcar": None, "ens": defaultdict(int), "distrib": defaultdict(int)})
+    for l in uniques.values():
+        parent = parents[l.cd_cours]
+        groupe, groupe_src, infos_ens = _rattacher(l, parent, enseignants)
+        if not inclure_groupe_85 and groupe in CTX.groupes_exclus:
+            continue
+        cle = (l.eco, l.annee, l.cd_cours, groupe, l.critere, l.sous_critere, l.passation)
+        retenues.append((l, cle))
+        cel = cellules[cle]
+        cel["src"], cel["parent"] = groupe_src, parent
+        for interv, nom, *_ in infos_ens:
+            if nom:
+                cel["ens"][(interv, nom)] += 1
+        cel["n"] += 1
+        if isinstance(l.cote, float):
+            cel["som"] = (cel["som"] or 0.0) + l.cote
+            cel["somcar"] = (cel["somcar"] or 0.0) + l.cote * l.cote
+            cel["distrib"][f"{l.cote:g}"] += 1
+        else:
+            cel["distrib"][l.cote] += 1
+    _nommer_enseignants(cellules, directs)
+
+    return cellules, noms_ecoles, retenues
+
+
+def aggreger_criteres(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
+                      annee_fin: int = ANNEE_FIN_DEFAUT,
+                      inclure_groupe_85: bool = False) -> list[dict]:
+    """Une ligne par (ecole, annee, cours, groupe, critere, sous-critere,
+    passation), au format des cellules par question."""
+    if not tables_criteres_brutes(conn):
+        return []
+    annee_debut = max(annee_debut, CTX.annee_min)
+    if annee_debut > annee_fin:
+        return []
+    print(f"Épreuves ministérielles — résultats par critère ({annee_debut}-{annee_fin})")
+    prep = _preparer_criteres(conn, annee_debut, annee_fin, inclure_groupe_85)
+    if prep is None:
+        return []
+    cellules, noms_ecoles, _ = prep
+
+    sortie = []
+    for (eco, annee, cd_cours, groupe, critere, sous, passation), cel in cellules.items():
+        sortie.append({
+            "ECO": eco, "NOM_ECO": noms_ecoles.get((eco, annee), ""), "ANNEE": annee,
+            "CD_COURS": cd_cours, "COURS_PARENT": cel["parent"],
+            "GROUPE": groupe, "GROUPE_SRC": cel["src"],
+            "ENSEIGNANT": cel["ens_nom"], "ENSEIGNANT_ID": cel["ens_id"],
+            "NB_ENSEIGNANTS": len(cel["ens"]),
+            "TYPE_QUEST": critere, "NO_QUEST": sous, "SCORE_MAX": None,
+            "N": cel["n"], "SOM": cel["som"], "SOMCAR": cel["somcar"],
+            "PASSATION": passation, "CORRIGE": "",
+            "DISTRIB": json.dumps(dict(sorted(cel["distrib"].items())), separators=(",", ":")),
+        })
+    sortie.sort(key=lambda l: (l["ANNEE"], l["ECO"], l["CD_COURS"], l["NO_QUEST"],
+                               l["GROUPE"], l["PASSATION"]))
+    print(f"  {len(sortie):,} cellule(s) (école × année × cours × groupe × sous-critère)"
           .replace(",", " "))
     return sortie
 
@@ -1240,5 +1492,144 @@ def aggreger_permutations(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
                                l["TYPE_QUEST"], l["NO_QUEST"] is None, l["NO_QUEST"] or 0))
     print(f"  {len(sortie):,} test(s) de permutation "
           f"(école × année × cours × enseignant × question, {tirages} tirages)"
+          .replace(",", " "))
+    return sortie
+
+
+# ---------------------------------------------------------------------------
+# Test de permutation par critere (francais ecriture)
+#
+# Meme test que par question — eleves redistribues entre enseignants d'une
+# meme epreuve, ecart a l'ensemble du centre, p bilateral — sur les
+# statistiques que montre le tableau des criteres :
+#   - sous-critere cote en lettres : % des copies cotees au seuil ou mieux,
+#     une fois par seuil du menu (A, B, C, D) ;
+#   - sous-critere compte (erreurs) : nombre moyen par copie.
+# Lignes au format de aggreger_permutations (COLONNES_PERM), dans la meme
+# table : TYPE_QUEST = "CRIT:<mesure>" (CRIT:C = C ou mieux, CRIT:MOY =
+# moyenne), NO_QUEST = sous-critere. Ces types ne collisionnent avec aucun
+# type de question. La correction FDR se fait par enseignant et par mesure :
+# une famille = les cases d'une ligne a un seuil donne. Groupe 85 exclu,
+# comme pour les questions.
+# ---------------------------------------------------------------------------
+
+LETTRES_COTES = ("A", "B", "C", "D", "E", "F")
+SEUILS_CRITERES = ("A", "B", "C", "D")
+PREFIXE_PERM_CRITERE = "CRIT:"
+MESURE_MOYENNE = "MOY"
+
+
+def aggreger_permutations_criteres(conn, annee_debut: int = ANNEE_DEBUT_DEFAUT,
+                                   annee_fin: int = ANNEE_FIN_DEFAUT,
+                                   tirages: int = PERM_TIRAGES, cache=None) -> list[dict]:
+    """Test de permutation par enseignant et par sous-critere."""
+    try:
+        import numpy as np
+    except ImportError:
+        print("  NumPy absent : test de permutation des critères sauté.")
+        return []
+    if not tables_criteres_brutes(conn):
+        return []
+    annee_debut = max(annee_debut, CTX.annee_min)
+    if annee_debut > annee_fin:
+        return []
+    prep = _preparer_criteres(conn, annee_debut, annee_fin, inclure_groupe_85=False)
+    if prep is None:
+        return []
+    cellules, _noms, retenues = prep
+
+    par_examen: dict[tuple, list] = defaultdict(list)
+    for l, cle in retenues:
+        par_examen[(l.annee, l.cd_cours)].append((l, cellules[cle]["ens_id"] or ""))
+
+    sortie: list[dict] = []
+    eleves_mixtes = 0
+    for (annee, cd_cours), lignes in sorted(par_examen.items()):
+        votes: dict[str, dict] = defaultdict(lambda: defaultdict(int))
+        for l, ens_id in lignes:
+            votes[l.cd_permn][(l.eco, ens_id)] += 1
+        unite_par_eleve = {}
+        for eleve, compte in votes.items():
+            if len(compte) > 1:
+                eleves_mixtes += 1
+            unite_par_eleve[eleve] = max(compte.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        unites = sorted(set(unite_par_eleve.values()))
+        if len(unites) < 2:
+            continue
+        rang_unite = {u: k for k, u in enumerate(unites)}
+        eleves = sorted(unite_par_eleve, key=lambda e: (rang_unite[unite_par_eleve[e]], e))
+        rang_eleve = {e: i for i, e in enumerate(eleves)}
+
+        # Un sous-critere est « compte » des qu'une de ses cotes est un nombre
+        # (le rapport ne le traite en lettres que si toutes le sont).
+        comptes = {l.sous_critere for l, _ in lignes if isinstance(l.cote, float)}
+        sous = sorted({l.sous_critere for l, _ in lignes})
+        colonnes = []
+        for no in sous:
+            if no in comptes:
+                colonnes.append((MESURE_MOYENNE, no))
+            else:
+                colonnes.extend((s, no) for s in SEUILS_CRITERES)
+        rang_col: dict[int, list] = defaultdict(list)
+        for j, (mesure, no) in enumerate(colonnes):
+            rang_col[no].append((j, mesure))
+
+        S = np.zeros((len(eleves), len(colonnes)))
+        W = np.zeros_like(S)
+        for l, _ens in lignes:
+            i = rang_eleve[l.cd_permn]
+            for j, mesure in rang_col[l.sous_critere]:
+                if mesure == MESURE_MOYENNE:
+                    if not isinstance(l.cote, float):
+                        continue
+                    S[i, j] += l.cote
+                else:
+                    rang = LETTRES_COTES.index(mesure)
+                    S[i, j] += 1.0 if l.cote in LETTRES_COTES[:rang + 1] else 0.0
+                W[i, j] += 1.0
+
+        tailles = np.array([sum(1 for e in eleves if unite_par_eleve[e] == u) for u in unites])
+        debuts = np.concatenate([[0], np.cumsum(tailles)[:-1]])
+        n_obs = np.add.reduceat(W, debuts, axis=0)
+        taux_obs = _taux_reussite(np.add.reduceat(S, debuts, axis=0), n_obs)
+        taux_ref = _taux_reussite(S.sum(axis=0), W.sum(axis=0))
+
+        try:
+            graine_cours = int(cd_cours)
+        except ValueError:
+            graine_cours = sum(ord(c) for c in cd_cours)
+        p_val = (cache.questions_meq if cache is not None else permuter_examen)(
+            S, W, debuts, tirages, [PERM_GRAINE, int(annee), graine_cours, 2])
+
+        for k, (eco, ens_id) in enumerate(unites):
+            familles: dict[str, dict] = defaultdict(dict)
+            for j, (mesure, _no) in enumerate(colonnes):
+                if n_obs[k, j] > 0:
+                    familles[mesure][j] = float(p_val[k, j])
+            q_par_col = {}
+            for ps in familles.values():
+                q_par_col.update(_benjamini_hochberg(ps))
+            for j, (mesure, no) in enumerate(colonnes):
+                if not n_obs[k, j]:
+                    continue
+                # Moyenne : _taux_reussite la donne x 100.
+                echelle = 0.01 if mesure == MESURE_MOYENNE else 1.0
+                obs, ref = float(taux_obs[k, j]) * echelle, float(taux_ref[j]) * echelle
+                sortie.append({
+                    "ECO": eco, "ANNEE": annee, "CD_COURS": cd_cours, "ENSEIGNANT_ID": ens_id,
+                    "TYPE_QUEST": PREFIXE_PERM_CRITERE + mesure, "NO_QUEST": no,
+                    "N": int(n_obs[k, j]),
+                    "TAUX": round(obs, 4), "TAUX_REF": round(ref, 4), "ECART": round(obs - ref, 4),
+                    "P": round(float(p_val[k, j]), 6), "Q": round(q_par_col[j], 6),
+                    "NB_TIRAGES": tirages,
+                })
+
+    if eleves_mixtes:
+        print(f"  *** {eleves_mixtes} élève(s) rattaché(s) à deux enseignants "
+              f"pour une même épreuve (critères), majorité retenue ***")
+    sortie.sort(key=lambda l: (l["ANNEE"], l["ECO"], l["CD_COURS"], l["ENSEIGNANT_ID"],
+                               l["TYPE_QUEST"], l["NO_QUEST"]))
+    print(f"  {len(sortie):,} test(s) de permutation par critère "
+          f"(école × année × cours × enseignant × sous-critère × mesure, {tirages} tirages)"
           .replace(",", " "))
     return sortie

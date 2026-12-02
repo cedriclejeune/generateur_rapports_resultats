@@ -18,6 +18,11 @@ COLONNES = ["CD_PERMN", "NOM", "PRENM", "CATGR_EPREU", "CD_ORGNS", "CD_COURS", "
 COLONNES_Q = ["NO_SEQNC_RESLT_EPREU", "CD_PERMN", "NOM", "PRENM", "CD_ORGNS", "CD_COURS",
               "NO_GROUP_ELEVE", "AN_EPREU", "SESN_EPREU", "DT_OBTEN_RESLT", "TYPE_QUEST",
               "NO_QUEST", "RESLT_QUEST"]
+# Releve par critere (francais ecriture) : une ligne par eleve x sous-critere.
+COLONNES_C = ["NO_SEQNC_RESLT_EPREU", "CD_PERMN", "NOM", "PRENM", "CD_ORGNS", "CD_COURS",
+              "NO_GROUP_ELEVE", "AN_EPREU", "SESN_EPREU", "DT_OBTEN_RESLT", "TYPE_QUEST",
+              "NO_QUEST", "RESLT_QUEST", "CD_CRITR_EVALT", "RESLT_CRITR_EVALT",
+              "CD_CRITR_EVALT3", "RESLT_CRITR_EVALT4"]
 
 # onglet : (cours, competences, code porteur de l'epreuve)
 COURS = {
@@ -48,6 +53,11 @@ def creer(dossier: Path) -> list[Path]:
     feuille_q.title = "Feuil1"
     feuille_q.append(COLONNES_Q)
     corrige = {q: rng.choice("ABCD") for q in range(1, 7)}
+    criteres = openpyxl.Workbook()
+    feuille_c = criteres.active
+    feuille_c.title = "Feuil1"
+    feuille_c.append(COLONNES_C)
+    rng_c = random.Random(20261202)   # tirage a part : les autres donnees ne bougent pas
     seq = 0
 
     for onglet, (parent, competences, porteur) in COURS.items():
@@ -94,10 +104,20 @@ def creer(dossier: Path) -> list[Path]:
                                 feuille_q.append(ident + ["OB", q, lettre])
                             for q in range(7, 16):
                                 feuille_q.append(ident + ["DC", q, min(4, max(0, round(rng.gauss(niveau * 4, 1))))])
+                        if onglet == "Fra" and an == ANNEES[-1] and not absent:
+                            ident = [seq, code, nom, prenom, ecole, int(porteur), groupe, an, 6, date,
+                                     "AD", 1, meq]
+                            rang = lambda: "ABCDE"[min(4, max(0, round(rng_c.gauss((100 - base) / 15, 0.8))))]
+                            for crit, sous, cote in ((30, 31, rang()), (30, 32, rang()), (40, 41, rang()),
+                                                     (40, 42, max(0, round(rng_c.gauss((100 - base) / 4, 3)))),
+                                                     (40, 43, max(0, round(rng_c.gauss((100 - base) / 3, 4))))):
+                                feuille_c.append(ident + [crit, None, sous, cote])
 
-    chemins = [dossier / "exemple_resultats.xlsx", dossier / "exemple_par_question.xlsx"]
+    chemins = [dossier / "exemple_resultats.xlsx", dossier / "exemple_par_question.xlsx",
+               dossier / "exemple_par_critere.xlsx"]
     resultats.save(chemins[0])
     questions.save(chemins[1])
+    criteres.save(chemins[2])
     return chemins
 
 

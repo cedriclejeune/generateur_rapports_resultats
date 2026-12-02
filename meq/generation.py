@@ -28,7 +28,8 @@ from .reduction import (
 
 ELEVE_ANONYME = "Élève"
 NOMS_COURTS = {"cst": "Math CST", "sn": "Math SN", "ts": "Math TS", "st": "Science", "ats": "ATS",
-               "histoire": "Histoire", "francais": "Français", "anglais": "Anglais"}
+               "histoire": "Histoire", "francais": "Français", "anglais": "Anglais",
+               "anglais_enr": "Anglais enrichi"}
 MOTIF_NOM_CSS = re.compile(r"^[\w '’.\-]+$")
 
 
@@ -43,6 +44,7 @@ class Parametres:
     inclure_noms: bool = False
     niveaux: set = field(default_factory=lambda: {"css", "ecole", "prof"})
     cours: set | None = None                          # codes de cours retenus ; None = tous
+    descriptions: list = field(default_factory=list)  # descriptions.lire_modele() : textes des questions
 
 
 @dataclass
@@ -102,6 +104,18 @@ def cours_presents(analyse: Analyse, prefixe: str) -> list[str]:
     return [m["parent"] for m in MATIERES if m["parent"] in presents]
 
 
+def questions_presentes(analyse: Analyse, prefixe: str) -> list[tuple]:
+    """[(code de cours, annee, type, no)] des questions retenues, pour preremplir
+    la fiche des descriptions (descriptions.creer_modele)."""
+    calculs.CTX.__init__(prefixe_organisme=prefixe)
+    with contextlib.redirect_stdout(io.StringIO()):
+        lignes = calculs.charger_lignes_questions(analyse.conn, calculs.ANNEE_DEBUT_DEFAUT,
+                                                  calculs.ANNEE_FIN_DEFAUT)
+    ordre = {code: i for i, m in enumerate(MATIERES) for code in m["exam"]}
+    cles = {(l.cd_cours, l.annee, l.type_quest, l.no_quest) for l in lignes}
+    return sorted(cles, key=lambda k: (-k[1], ordre.get(k[0], 99), k[0], k[2], k[3]))
+
+
 def _restreindre(payload: dict, matieres: list) -> dict:
     """Le payload limite aux matieres choisies."""
     codes = set().union(*(codes_matiere(m) for m in matieres))
@@ -111,7 +125,10 @@ def _restreindre(payload: dict, matieres: list) -> dict:
         payload,
         cellules=cellules,
         cellules_questions=[c for c in payload["cellules_questions"] if c[IQ["CD_COURS"]] in codes],
+        cellules_criteres=[c for c in payload.get("cellules_criteres") or []
+                           if c[IQ["CD_COURS"]] in codes],
         cellules_perm=[c for c in payload["cellules_perm"] if c[IP["CD_COURS"]] in codes],
+        descriptions=[d for d in payload.get("descriptions", []) if d[0] in codes],
         ecoles=[e for e in payload["ecoles"] if e["id"] in ecoles_gardees],
         annees=sorted({c[I["ANNEE"]] for c in cellules}),
         matieres=matieres,
@@ -174,9 +191,18 @@ def generer(analyse: Analyse, p: Parametres) -> Resultat:
         # autres cours ne change aucun p.
         perms = calculs.aggreger_permutations(conn, prep=prep._replace(
             lignes=[(l, c) for l, c in prep.lignes if l.cd_cours in codes_choisis]))
+    if ens and ({"css", "prof"} & p.niveaux):
+        perms = perms + [r for r in calculs.aggreger_permutations_criteres(conn)
+                         if r["CD_COURS"] in codes_choisis]
 
-    payload = rapport.build_payloads(lignes, questions, perms)
-    payload_g85 = rapport.build_payloads(lignes_g85, questions_g85, perms)
+    criteres = calculs.aggreger_criteres(conn)
+    criteres_g85 = (calculs.aggreger_criteres(conn, inclure_groupe_85=True)
+                    if p.groupes_exclus else criteres)
+
+    payload = rapport.build_payloads(lignes, questions, perms, descriptions=p.descriptions,
+                                     rows_criteres=criteres)
+    payload_g85 = rapport.build_payloads(lignes_g85, questions_g85, perms, descriptions=p.descriptions,
+                                         rows_criteres=criteres_g85)
     annee = max(payload["annees"])
     payload = _restreindre(payload, choisies)
     payload_g85 = _restreindre(payload_g85, choisies)

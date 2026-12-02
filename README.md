@@ -87,6 +87,16 @@ voir le résultat avant d'utiliser de vraies données.
    - le modèle vierge [`modele/modele_enseignants.xlsx`](modele/modele_enseignants.xlsx) permet de
      préparer la liste d'avance ;
    - un double-clic sur un groupe.
+   *Facultatif : descriptions des questions.* Dans l'onglet *Paramètres*, *Créer la fiche Excel*
+   produit la liste des questions présentes (code de cours, année scolaire, type, numéro).
+   Complétez la colonne `Description` (« Division de polynômes »…), puis cliquez sur
+   *Importer la fiche Excel*. Les épreuves étant communes à toute la province, l'outil fournit
+   déjà les descriptions connues dans [`modele/modele_descriptions_questions.xlsx`](modele/modele_descriptions_questions.xlsx)
+   (2025-2026 : sciences ST 055410 et mathématique SN 065420 ; les lignes de CST 063420 sont à
+   compléter). Elles sont chargées au démarrage ; une fiche importée les complète et l'emporte
+   pour une même question. La description s'affiche au survol du numéro de question, dans
+   l'infobulle de chaque case, et sous le numéro dans l'en-tête de sa colonne. L'épreuve change chaque année :
+   une ligne par question et par année scolaire.
 4. **Générer :** choisissez le dossier, les rapports à produire et les codes de cours à inclure.
    La sélection s'applique aux trois types de rapports.
 
@@ -97,7 +107,7 @@ Rapports_MEQ_2024-2025/
   Rapport <centre>.html            toutes les matières et années, avec menus
   <École>/<Matière>/
     <Matière> - École.html         dernière année, sans groupe ni enseignant identifié
-    <Matière> - <Enseignant>.html  ses groupes, comparés au reste de l'école
+    <Matière> - <Enseignant>.html  ses groupes et leur ensemble, comparés au centre
 ```
 
 ## Confidentialité
